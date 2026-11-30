@@ -22,6 +22,7 @@ rules:
       - commitlint
       - cli
       - daemon
+      - common
       - templates
   subject-empty:
     level: error
