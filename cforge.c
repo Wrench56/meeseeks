@@ -3,7 +3,7 @@
 #include <stdio.h>
 
 #define BUILD_DIR "build"
-#define CFLAGS "-std=c11 -Wall -Wextra -O2 -g -Iincludes -Isrc"
+#define CFLAGS "-std=c11 -Wall -Wextra -O2 -g -pthread -Iincludes -Isrc"
 
 #define COMMON_LIB BUILD_DIR "/libcommon.a"
 
