@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+
+name="meeseeksd"
+description="Meeseeks daemon"
+command="/usr/local/bin/meeseeksd"
+command_user="meeseeks:meeseeks"
+
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=0
+
+output_log="/var/log/meeseeks.log"
+error_log="/var/log/meeseeks.err"
+
+depend() {
+    need net
+}

@@ -1,0 +1,21 @@
+#!/bin/sh
+
+# PROVIDE: meeseeksd
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="meeseeksd"
+rcvar="meeseeksd_enable"
+
+load_rc_config $name
+: ${meeseeksd_enable:="NO"}
+: ${meeseeksd_user:="meeseeks"}
+
+pidfile="/var/run/${name}.pid"
+
+command="/usr/sbin/daemon"
+command_args="-r -P ${pidfile} -T ${name} -u ${meeseeksd_user} /usr/local/bin/meeseeksd"
+
+run_rc_command "$1"

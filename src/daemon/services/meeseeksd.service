@@ -1,0 +1,12 @@
+[Unit]
+Description=Meeseeks Daemon
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/meeseeksd
+Restart=always
+RestartSec=3
+User=meeseeks
+
+[Install]
+WantedBy=multi-user.target
