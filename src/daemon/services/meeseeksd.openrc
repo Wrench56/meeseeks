@@ -15,3 +15,7 @@ error_log="/var/log/meeseeks.err"
 depend() {
     need net
 }
+
+start_pre() {
+    checkpath -d -o "${command_user}" -m 0750 /var/run/meeseeks
+}

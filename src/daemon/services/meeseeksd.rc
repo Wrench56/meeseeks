@@ -17,5 +17,10 @@ pidfile="/var/run/${name}.pid"
 
 command="/usr/sbin/daemon"
 command_args="-r -P ${pidfile} -T ${name} -u ${meeseeksd_user} /usr/local/bin/meeseeksd"
+start_precmd="${name}_prestart"
+
+meeseeksd_prestart() {
+    install -d -o ${meeseeksd_user} -g meeseeks -m 0750 /var/run/meeseeks
+}
 
 run_rc_command "$1"
