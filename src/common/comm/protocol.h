@@ -1,7 +1,7 @@
 #ifndef COMMON_COMM_PROTOCOL
 #define COMMON_COMM_PROTOCOL
 
-#define MEESEEKS_SOCK_PATH "/var/run/me6.sock"
+#define MEESEEKS_SOCK_PATH "/var/run/meeseeks/me6.sock"
 
 /*
  * Unfortunately, Tailscale SSH only forwards Unix sockets under:
