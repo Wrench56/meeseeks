@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "common/comm/protocol.h"
+#include "daemon/podman.h"
 
 static int listen_socket(void) {
     struct group* group = getgrnam(MEESEEKS_GROUP);
@@ -95,6 +96,11 @@ static nvlist_t* handle(const nvlist_t* req) {
 int main(void) {
     /* Don't kill the daemon on broken pipe */
     signal(SIGPIPE, SIG_IGN);
+    podman_init();
+
+    char* version = podman_version();
+    printf("meeseeksd: Podman version: %s\n", version);
+    fflush(stdout);
 
     link_socket();
     int lsock = listen_socket();

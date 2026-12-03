@@ -91,7 +91,12 @@ CF_TARGET(cli, CF_DEPENDS(common), CF_HELP_STRING("Build the CLI")) {
 }
 
 CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
-    build_bin("daemon", "src/daemon/*.c", BUILD_DIR "/meeseeksd", "");
+    build_bin(
+        "daemon",
+        "src/daemon/*.c",
+        BUILD_DIR "/meeseeksd",
+        "-lcurl -lyyjson"
+    );
 }
 
 CF_TARGET(

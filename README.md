@@ -12,9 +12,11 @@ Additionally, the following packages are required to build the project:
 libnv
 pkgconf
 libssh
+libcurl
+yyjson
 ```
 
-Technically, `libssh` is a client-only requirement.
+Technically, `libssh` is a client-only requirement, while `libcurl` and `yyjson` are daemon-only requirements.
 
 #### libnv
 
