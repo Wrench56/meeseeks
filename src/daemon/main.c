@@ -103,6 +103,9 @@ int main(void) {
     printf("meeseeksd: Podman version: %s\n", version);
     fflush(stdout);
 
+    podman_build("base");
+    printf("meeseeksd: Container \"base\" built!\n");
+
     __attribute__((unused)) dep_level_t* levels = build_dep_tree(NULL);
 
     link_socket();

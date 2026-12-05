@@ -7,5 +7,6 @@ void podman_init(void);
 void podman_fini(void);
 
 char* podman_version(void);
+char* podman_build(const char* template);
 
 #endif // DAEMON_PODMAN_H
