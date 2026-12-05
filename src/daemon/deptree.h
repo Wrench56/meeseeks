@@ -1,0 +1,33 @@
+#ifndef DAEMON_DEPTREE_H
+#define DAEMON_DEPTREE_H
+
+#include <stddef.h>
+
+#define PODMAN_TEMPLATES_DIR "templates/"
+
+#if defined(__FreeBSD__)
+#define PODMAN_CONTAINERFILE_OS_SPEC "Containerfile.freebsd"
+#elif defined(__linux__)
+#define PODMAN_CONTAINERFILE_OS_SPEC "Containerfile.linux"
+#else
+#error "Unknown daemon platform!"
+#endif
+
+#define GRAPH_ARRAY_INITIAL_ELEMSIZE 32
+
+typedef struct dep_node {
+    const char* name;
+    const char* depends_on;
+    struct dep_node* predecessor;
+} dep_node_t;
+
+/* Internal struct for build waves */
+typedef struct {
+    dep_node_t** nodes;
+    size_t count;
+} build_wave_t;
+
+
+build_wave_t* build_dep_tree(void);
+
+#endif // DAEMON_DEPTREE_H

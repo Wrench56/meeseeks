@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "common/comm/protocol.h"
+#include "daemon/deptree.h"
 #include "daemon/podman.h"
 
 static int listen_socket(void) {
@@ -101,6 +102,8 @@ int main(void) {
     char* version = podman_version();
     printf("meeseeksd: Podman version: %s\n", version);
     fflush(stdout);
+
+    build_dep_tree();
 
     link_socket();
     int lsock = listen_socket();
