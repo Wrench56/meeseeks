@@ -28,5 +28,6 @@ typedef struct {
 
 dep_level_t* build_dep_tree(dep_level_t* levels);
 void free_dep_tree(dep_level_t* levels);
+const char* template_containerfile(const char* template_name);
 
 #endif // DAEMON_DEPTREE_H

@@ -95,7 +95,7 @@ CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
         "daemon",
         "src/daemon/*.c",
         BUILD_DIR "/meeseeksd",
-        "-lcurl -lyyjson"
+        "-lcurl -lyyjson -larchive"
     );
 }
 

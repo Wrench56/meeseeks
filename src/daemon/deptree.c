@@ -20,6 +20,11 @@ enum {
     DEPTH_MISSING = -2,
 };
 
+/* "templates/<name>/Containerfile.<os>" */
+#define TEMPLATE_PATH_MAX                                                      \
+    (sizeof(PODMAN_TEMPLATES_DIR) + NAME_MAX +                                 \
+     sizeof(PODMAN_CONTAINERFILE_OS_SPEC))
+
 static dep_node_t* graph = NULL;
 static size_t graph_size = 0;
 static size_t graph_count = 0;
@@ -216,7 +221,7 @@ cleanup:
     free(line);
 }
 
-static void resolve_template_dep(char* template_name) {
+const char* template_containerfile(const char* template_name) {
     /* The OS specific file takes precedence over the general Containerfile */
     static const char* const containerfiles[] = {
         PODMAN_CONTAINERFILE_OS_SPEC,
@@ -224,9 +229,8 @@ static void resolve_template_dep(char* template_name) {
         NULL,
     };
 
-    char path
-        [sizeof(PODMAN_TEMPLATES_DIR) + NAME_MAX +
-         sizeof(PODMAN_CONTAINERFILE_OS_SPEC)];
+    char path[TEMPLATE_PATH_MAX];
+    struct stat st;
     for (const char* const* file = containerfiles; *file != NULL; file++) {
         snprintf(
             path,
@@ -236,20 +240,43 @@ static void resolve_template_dep(char* template_name) {
             *file
         );
 
-        FILE* fp = fopen(path, "r");
-        if (fp != NULL) {
-            scan_containerfile(template_name, fp);
-            fclose(fp);
-            return;
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+            return *file;
         }
     }
 
-    fprintf(
-        stderr,
-        "meeseeksd: Template directory \"%s\" does not contain any "
-        "Containerfile!\n",
-        template_name
+    return NULL;
+}
+
+static void resolve_template_dep(char* template_name) {
+    const char* containerfile = template_containerfile(template_name);
+    if (containerfile == NULL) {
+        fprintf(
+            stderr,
+            "meeseeksd: Template directory \"%s\" does not contain any "
+            "Containerfile!\n",
+            template_name
+        );
+        return;
+    }
+
+    char path[TEMPLATE_PATH_MAX];
+    snprintf(
+        path,
+        sizeof(path),
+        PODMAN_TEMPLATES_DIR "%s/%s",
+        template_name,
+        containerfile
     );
+
+    FILE* fp = fopen(path, "r");
+    if (fp == NULL) {
+        fprintf(stderr, "meeseeksd: Could not open \"%s\"!\n", path);
+        return;
+    }
+
+    scan_containerfile(template_name, fp);
+    fclose(fp);
 }
 
 dep_level_t* build_dep_tree(dep_level_t* levels) {
