@@ -15,10 +15,10 @@
 
 #include "daemon/deptree.h"
 
-typedef enum {
+enum {
     DEPTH_CYCLE = -1,
     DEPTH_MISSING = -2,
-} dep_error_t;
+};
 
 static dep_node_t* graph = NULL;
 static size_t graph_size = 0;
@@ -68,15 +68,15 @@ static int32_t get_depth(const dep_node_t* node, size_t steps) {
     return depth + 1;
 }
 
-static build_wave_t* build_tasklist(size_t* out_wave_count) {
+static dep_level_t* build_levels(size_t* out_level_count) {
     /* + 1 so an empty graph never asks for calloc(0) */
-    build_wave_t* waves = calloc(graph_count + 1, sizeof(build_wave_t));
-    if (waves == NULL) {
-        fprintf(stderr, "meeseeksd: Could not allocate build waves!\n");
+    dep_level_t* levels = calloc(graph_count + 1, sizeof(dep_level_t));
+    if (levels == NULL) {
+        fprintf(stderr, "meeseeksd: Could not allocate dependency levels!\n");
         exit(1);
     }
 
-    size_t max_wave = 0;
+    size_t max_level = 0;
     for (size_t i = 0; i < graph_count; i++) {
         /* A broken template is skipped */
         int32_t depth = get_depth(&graph[i], 0);
@@ -92,82 +92,42 @@ static build_wave_t* build_tasklist(size_t* out_wave_count) {
         }
 
         dep_node_t** nodes = realloc(
-            waves[depth].nodes,
-            (waves[depth].count + 1) * sizeof(dep_node_t*)
+            levels[depth].nodes,
+            (levels[depth].count + 1) * sizeof(dep_node_t*)
         );
         if (nodes == NULL) {
-            fprintf(stderr, "meeseeksd: Could not grow build wave!\n");
+            fprintf(stderr, "meeseeksd: Could not grow dependency level!\n");
             exit(1);
         }
 
-        waves[depth].nodes = nodes;
-        waves[depth].nodes[waves[depth].count++] = &graph[i];
-        if ((size_t) depth + 1 > max_wave) {
-            max_wave = (size_t) depth + 1;
+        levels[depth].nodes = nodes;
+        levels[depth].nodes[levels[depth].count++] = &graph[i];
+        if ((size_t) depth + 1 > max_level) {
+            max_level = (size_t) depth + 1;
         }
     }
 
-    *out_wave_count = max_wave;
-    return waves;
+    *out_level_count = max_level;
+    return levels;
 }
 
 #if !defined(NDEBUG)
-__attribute__((unused)) static void graph_print(void) {
+__attribute__((unused)) static void graph_print(const dep_level_t* levels) {
     if (graph_count == 0) {
         return;
     }
 
-    build_wave_t* waves = calloc(graph_count, sizeof(build_wave_t));
-    if (waves == NULL) {
-        fprintf(stderr, "meeseeksd: Out of memory in graph_print!\n");
-        return;
-    }
-
-    size_t wave_count = 0;
-    for (size_t i = 0; i < graph_count; i++) {
-        int32_t depth = get_depth(&graph[i], 0);
-        if (depth < 0) {
-            continue;
-        }
-
-        dep_node_t** tmp = realloc(
-            waves[depth].nodes,
-            (waves[depth].count + 1) * sizeof(dep_node_t*)
-        );
-        if (tmp == NULL) {
-            fprintf(stderr, "meeseeksd: Out of memory in graph_print!\n");
-            goto cleanup;
-        }
-
-        waves[depth].nodes = tmp;
-        waves[depth].nodes[waves[depth].count++] = &graph[i];
-        if ((size_t) depth + 1 > wave_count) {
-            wave_count = (size_t) depth + 1;
-        }
-    }
-
     puts("");
-    for (size_t w = 0; w < wave_count; w++) {
-        for (size_t i = 0; i < waves[w].count; i++) {
-            /* Indent each dependency layer */
-            for (size_t tmp = 0; tmp < w; tmp++) {
-                printf("    ");
-            }
-
-            const dep_node_t* node = waves[w].nodes[i];
-            printf("%s\n", node->name);
+    for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
+        for (size_t i = 0; i < levels[lvl].count; i++) {
+            printf("%*s%s\n", (int) lvl * 4, "", levels[lvl].nodes[i]->name);
         }
     }
     fflush(stdout);
-
-cleanup:
-    for (size_t w = 0; w < graph_count; w++) {
-        free(waves[w].nodes);
-    }
-    free(waves);
 }
 #else
-__attribute__((unused)) static void graph_print(void) {
+__attribute__((unused)) static void graph_print(const dep_level_t* levels) {
+    (void) levels;
     fprintf(
         stderr,
         "meeseeksd: Unsupported function \"graph_print\" called in release "
@@ -191,12 +151,7 @@ static void link_nodes(void) {
     }
 }
 
-static void scan_containerfile(char* template_name, char* containerfile) {
-    FILE* fp = fopen(containerfile, "r");
-    if (fp == NULL) {
-        return;
-    }
-
+static void scan_containerfile(char* template_name, FILE* fp) {
     char* line = NULL;
     size_t len = 0;
     while (getline(&line, &len, fp) != -1) {
@@ -216,7 +171,8 @@ static void scan_containerfile(char* template_name, char* containerfile) {
                 if (template_name_heap == NULL || depends_on_heap == NULL) {
                     fprintf(
                         stderr,
-                        "meeseeksd: Could not allocate memory for graph string!"
+                        "meeseeksd: Could not allocate memory for graph "
+                        "string!\n"
                     );
                     exit(1);
                 }
@@ -231,7 +187,8 @@ static void scan_containerfile(char* template_name, char* containerfile) {
                 if (template_name_heap == NULL) {
                     fprintf(
                         stderr,
-                        "meeseeksd: Could not allocate memory for graph string!"
+                        "meeseeksd: Could not allocate memory for graph "
+                        "string!\n"
                     );
                     exit(1);
                 }
@@ -257,39 +214,34 @@ static void scan_containerfile(char* template_name, char* containerfile) {
 
 cleanup:
     free(line);
-    fclose(fp);
 }
 
 static void resolve_template_dep(char* template_name) {
-    char podman_container_name
+    /* The OS specific file takes precedence over the general Containerfile */
+    static const char* const containerfiles[] = {
+        PODMAN_CONTAINERFILE_OS_SPEC,
+        "Containerfile",
+        NULL,
+    };
+
+    char path
         [sizeof(PODMAN_TEMPLATES_DIR) + NAME_MAX +
          sizeof(PODMAN_CONTAINERFILE_OS_SPEC)];
-    snprintf(
-        podman_container_name,
-        sizeof(podman_container_name),
-        PODMAN_TEMPLATES_DIR "%s/%s",
-        template_name,
-        PODMAN_CONTAINERFILE_OS_SPEC
-    );
+    for (const char* const* file = containerfiles; *file != NULL; file++) {
+        snprintf(
+            path,
+            sizeof(path),
+            PODMAN_TEMPLATES_DIR "%s/%s",
+            template_name,
+            *file
+        );
 
-    /* OS specific file exists and takes precedence over general Containerfile */
-    if (access(podman_container_name, F_OK) == 0) {
-        scan_containerfile(template_name, podman_container_name);
-        return;
-    }
-
-    snprintf(
-        podman_container_name,
-        sizeof(podman_container_name),
-        PODMAN_TEMPLATES_DIR "%s/%s",
-        template_name,
-        "Containerfile"
-    );
-
-    /* Use general Containerfile */
-    if (access(podman_container_name, F_OK) == 0) {
-        scan_containerfile(template_name, podman_container_name);
-        return;
+        FILE* fp = fopen(path, "r");
+        if (fp != NULL) {
+            scan_containerfile(template_name, fp);
+            fclose(fp);
+            return;
+        }
     }
 
     fprintf(
@@ -300,8 +252,8 @@ static void resolve_template_dep(char* template_name) {
     );
 }
 
-build_wave_t* build_dep_tree(void) {
-    graph_clear();
+dep_level_t* build_dep_tree(dep_level_t* levels) {
+    free_dep_tree(levels);
 
     int templates_fd = open(PODMAN_TEMPLATES_DIR, O_RDONLY | O_DIRECTORY);
     struct dirent** entries = NULL;
@@ -326,6 +278,19 @@ build_wave_t* build_dep_tree(void) {
     close(templates_fd);
     link_nodes();
 
-    size_t wave_count = 0;
-    return build_tasklist(&wave_count);
+    size_t level_count = 0;
+    return build_levels(&level_count);
+}
+
+void free_dep_tree(dep_level_t* levels) {
+    graph_clear();
+    if (levels == NULL) {
+        return;
+    }
+
+    for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
+        free(levels[lvl].nodes);
+    }
+
+    free(levels);
 }

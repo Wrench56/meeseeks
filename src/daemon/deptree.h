@@ -21,13 +21,12 @@ typedef struct dep_node {
     struct dep_node* predecessor;
 } dep_node_t;
 
-/* Internal struct for build waves */
 typedef struct {
     dep_node_t** nodes;
     size_t count;
-} build_wave_t;
+} dep_level_t;
 
-
-build_wave_t* build_dep_tree(void);
+dep_level_t* build_dep_tree(dep_level_t* levels);
+void free_dep_tree(dep_level_t* levels);
 
 #endif // DAEMON_DEPTREE_H

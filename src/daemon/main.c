@@ -103,7 +103,7 @@ int main(void) {
     printf("meeseeksd: Podman version: %s\n", version);
     fflush(stdout);
 
-    build_dep_tree();
+    __attribute__((unused)) dep_level_t* levels = build_dep_tree(NULL);
 
     link_socket();
     int lsock = listen_socket();
