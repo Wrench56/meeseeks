@@ -37,17 +37,26 @@ static cf_glob_t glob_srcs(const char* name, const char* srcs) {
 
 static void build_bin(
     const char* name,
-    const char* srcs,
+    const char* const* srcs,
     const char* out,
     const char* libs
 ) {
-    cf_glob_t files = glob_srcs(name, srcs);
+    char* files[256];
+    size_t count = 0;
+    printf(CC_TAG "Building %s...\n", name);
+    for (const char* const* src = srcs; *src != NULL; src++) {
+        cf_glob_t glob = CF_GLOB(*src);
+        for (size_t i = 0; i < glob.c && count < 256; i++) {
+            printf(CC_TAG "  %s\n", glob.p[i]);
+            files[count++] = glob.p[i];
+        }
+    }
 
     CF_MKDIR(BUILD_DIR);
     CF_RUN(
         "cc " CFLAGS " -o %s %s " LIBNV " %s",
         out,
-        CF_JOIN_GLOB(files, " "),
+        CF_JOIN(files, " ", count),
         libs
     );
 }
@@ -84,7 +93,7 @@ CF_TARGET(common, CF_HIDDEN) {
 CF_TARGET(cli, CF_DEPENDS(common), CF_HELP_STRING("Build the CLI")) {
     build_bin(
         "cli",
-        "src/cli/*.c",
+        (const char*[]) { "src/cli/*.c", NULL },
         BUILD_DIR "/meeseeks",
         COMMON_LIB " " LIBSSH
     );
@@ -93,7 +102,7 @@ CF_TARGET(cli, CF_DEPENDS(common), CF_HELP_STRING("Build the CLI")) {
 CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
     build_bin(
         "daemon",
-        "src/daemon/*.c",
+        (const char*[]) { "src/daemon/*.c", "src/daemon/podman/*.c", NULL },
         BUILD_DIR "/meeseeksd",
         "-lcurl -lyyjson -larchive"
     );

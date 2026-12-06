@@ -15,7 +15,7 @@
 
 #include "common/comm/protocol.h"
 #include "daemon/deptree.h"
-#include "daemon/podman.h"
+#include "daemon/podman/podman.h"
 
 static int listen_socket(void) {
     struct group* group = getgrnam(MEESEEKS_GROUP);
