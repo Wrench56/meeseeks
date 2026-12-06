@@ -13,6 +13,10 @@
 
 #define LIBSSH "$(" PKG_CONFIG " --cflags --libs libssh)"
 
+#define DAEMON_DEPS "libcurl yyjson"
+#define DAEMON_LIBS                                                            \
+    "$(" PKG_CONFIG " --cflags --libs " DAEMON_DEPS ") -larchive"
+
 #ifdef __FreeBSD__
 /* FreeBSD has libnv in base */
 #define COMMON_DEPS "libssh"
@@ -70,9 +74,11 @@ CF_TARGET(common, CF_HIDDEN) {
         CF_MAP_EXT("o")
     );
 
+    // clang-format off
     for CF_GLOBS_EACH("src/common/*/", dir) {
         CF_MKDIR(CF_MAP(dir, CF_MAP_PARENT(BUILD_DIR)));
     }
+    // clang-format on
 
     CF_RUN(PKG_CONFIG " --exists --print-errors " COMMON_DEPS);
     for (size_t i = 0; i < files.c; i++) {
@@ -104,7 +110,7 @@ CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
         "daemon",
         (const char*[]) { "src/daemon/*.c", "src/daemon/podman/*.c", NULL },
         BUILD_DIR "/meeseeksd",
-        "-lcurl -lyyjson -larchive"
+        DAEMON_LIBS
     );
 }
 
