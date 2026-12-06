@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,13 +14,15 @@ int main(int argc, char** argv) {
     bool templates = argc == 2 && strcmp(argv[1], "templates") == 0;
     bool create = argc == 4 && strcmp(argv[1], "create") == 0;
     bool rm = argc == 3 && strcmp(argv[1], "rm") == 0;
-    if (!ls && !templates && !create && !rm) {
+    bool attach = argc == 3 && strcmp(argv[1], "attach") == 0;
+    if (!ls && !templates && !create && !rm && !attach) {
         fprintf(
             stderr,
             "usage: meeseeks ls\n"
             "       meeseeks templates\n"
             "       meeseeks create <template> <name>\n"
             "       meeseeks rm <name>\n"
+            "       meeseeks attach <name>\n"
         );
         return 1;
     }
@@ -37,9 +40,19 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    char target[PATH_MAX] = MEESEEKS_SOCK_LINK;
+    if (attach) {
+        snprintf(
+            target,
+            sizeof(target),
+            MEESEEKS_AGENT_LINK "/%s/agent.sock",
+            argv[2]
+        );
+    }
+
     int rc = 1;
     bridge_t bridge;
-    ssh_channel channel = ssh_forward(session, MEESEEKS_SOCK_LINK);
+    ssh_channel channel = ssh_forward(session, target);
     if (channel == NULL) {
         fprintf(stderr, "Can't reach the daemon: %s\n", ssh_get_error(session));
         goto disconnect;
@@ -57,8 +70,10 @@ int main(int argc, char** argv) {
         rc = cli_templates(bridge_fd(&bridge));
     } else if (create) {
         rc = cli_create(bridge_fd(&bridge), argv[2], argv[3]);
-    } else {
+    } else if (rm) {
         rc = cli_rm(bridge_fd(&bridge), argv[2]);
+    } else {
+        rc = cli_attach(bridge_fd(&bridge));
     }
     bridge_destroy(&bridge);
 
