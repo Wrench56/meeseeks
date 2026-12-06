@@ -40,3 +40,133 @@ To build the daemon, run:
 ./repo-init.sh
 ./cforge.h daemon
 ```
+
+## Setup
+
+### Daemon
+
+First, you need to enable Podman API through UNIX sockets.
+
+#### systemd
+
+```sh
+systemctl enable --now podman.socket
+```
+
+#### OpenRC
+
+```sh
+rc-update add podman default
+rc-service podman start
+```
+
+#### rc.d (FreeBSD)
+
+```sh
+sysrc podman_service_enable=YES
+service podman_service start
+```
+
+The next step is to create the required users and groups for `meeseeksd`.
+
+The `meeseeks` group may use the daemon socket. Every container runs as `meeseeksagent`, and clients log in as `meeseeksagent` to reach the daemon and attach to the agents' [dtach](https://github.com/Wrench56/dtach) sockets.
+
+#### Linux
+
+```sh
+groupadd meeseeks
+useradd -r -m -d /var/lib/meeseeksagent -s /usr/sbin/nologin -G meeseeks meeseeksagent
+```
+
+#### FreeBSD
+
+```sh
+pw groupadd meeseeks
+pw useradd meeseeksagent -m -d /var/db/meeseeksagent -s /usr/sbin/nologin -G meeseeks
+```
+
+Next, you need to add your public key to the SSH server on the daemon's host.
+
+> [!WARNING]
+> Everyone whose public key is in `meeseeksagent`'s `authorized_keys` can use Meeseeks, including attaching to every agent!
+
+#### Linux
+
+```sh
+install -d -m 700 -o meeseeksagent /var/lib/meeseeksagent/.ssh
+cat yourkey.pub >> /var/lib/meeseeksagent/.ssh/authorized_keys
+```
+
+#### FreeBSD
+
+```sh
+install -d -m 700 -o meeseeksagent /var/db/meeseeksagent/.ssh
+cat yourkey.pub >> /var/db/meeseeksagent/.ssh/authorized_keys
+```
+
+Next, you need to install the daemon. The daemon reads `templates/` from its working directory, which the services set to `/usr/local/share/meeseeks`.
+
+```sh
+install -m 755 build/meeseeksd /usr/local/bin/
+install -d /usr/local/share/meeseeks
+cp -R templates /usr/local/share/meeseeks/
+```
+
+Finally, you need to enable the `meeseeksd` service itself:
+
+#### systemd
+
+```sh
+install -m 644 src/daemon/services/meeseeksd.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now meeseeksd
+```
+
+#### OpenRC
+
+```sh
+install -m 755 src/daemon/services/meeseeksd.openrc /etc/init.d/meeseeksd
+rc-update add meeseeksd default
+rc-service meeseeksd start
+```
+
+#### rc.d (FreeBSD)
+
+```sh
+install -m 755 src/daemon/services/meeseeksd.rc /usr/local/etc/rc.d/meeseeksd
+sysrc meeseeksd_enable=YES
+service meeseeksd start
+```
+
+### Client
+
+When you invoke `meeseeks attach`, it runs `dtach -a` locally, so install [my dtach](https://github.com/Wrench56/dtach) on the client too:
+
+```sh
+curl -fsSL https://github.com/Wrench56/dtach/archive/master.tar.gz | tar -xz
+cd dtach-master
+./configure
+make
+sudo install -m 755 dtach /usr/local/bin/
+```
+
+Next, set the host machine of the daemon:
+
+```sh
+export MEESEEKS_HOST=daemon-host
+```
+
+The client logs in as `meeseeksagent`, so set it as the user for that host in `~/.ssh/config`:
+
+```text
+Host daemon-host
+    User meeseeksagent
+```
+
+Alternatively, `export MEESEEKS_USER=meeseeksagent` does the same.
+
+Finally, the client currently can't ask for a passphrase, so if your key has one, load it into an agent first:
+
+```sh
+eval "$(ssh-agent -s)" && ssh-add
+```
