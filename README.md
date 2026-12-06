@@ -13,10 +13,11 @@ libnv
 pkgconf
 libssh
 libcurl
+libarchive
 yyjson
 ```
 
-Technically, `libssh` is a client-only requirement, while `libcurl` and `yyjson` are daemon-only requirements.
+Technically, `libssh` is a client-only requirement, while `libcurl`, `libarchive`, and `yyjson` are daemon-only requirements.
 
 #### libnv
 
