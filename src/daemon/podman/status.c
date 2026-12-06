@@ -10,45 +10,27 @@
 #include "daemon/podman/api.h"
 #include "daemon/podman/status.h"
 
-static char* podman_ver = NULL;
-
 void podman_init(void) {
-    curl = curl_easy_init();
-    if (curl == NULL) {
+    if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
         fprintf(stderr, "meeseeksd: Could not initialize curl!\n");
-        exit(1);
-    }
-
-    curl_easy_setopt(curl, CURLOPT_UNIX_SOCKET_PATH, PODMAN_SOCK);
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, mem_cb);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*) &resp_chunk);
-
-    url = curl_url();
-    if (curl_url_set(url, CURLUPART_URL, PODMAN_BASEURL, 0)) {
-        fprintf(stderr, "meeseeksd: Could not set Podman libcurl URL!\n");
-
-        curl_url_cleanup(url);
-        curl_easy_cleanup(curl);
         exit(1);
     }
 }
 
 void podman_fini(void) {
-    curl_url_cleanup(url);
-    curl_easy_cleanup(curl);
-    resp_reset();
+    curl_global_cleanup();
 }
 
 char* podman_version(void) {
-    resp_reset();
-    if (!podman_get_url("version")) {
+    podman_conn_t conn;
+    if (!conn_open(&conn) || !podman_request(&conn, "version")) {
         fprintf(stderr, "meeseeksd: Could not retrieve Podman version!\n");
         exit(1);
     }
 
     yyjson_doc* doc = yyjson_read(
-        resp_chunk.memory,
-        resp_chunk.size,
+        conn.resp.memory,
+        conn.resp.size,
         YYJSON_READ_INSITU
     );
     if (doc == NULL) {
@@ -61,20 +43,16 @@ char* podman_version(void) {
     );
     if (version == NULL) {
         fprintf(stderr, "meeseeksd: Podman did not report a version!\n");
-        yyjson_doc_free(doc);
         exit(1);
     }
 
-    if (podman_ver != NULL) {
-        free(podman_ver);
-    }
-
-    podman_ver = strdup(version);
+    char* version_heap = strdup(version);
     yyjson_doc_free(doc);
-    if (podman_ver == NULL) {
+    conn_close(&conn);
+    if (version_heap == NULL) {
         fprintf(stderr, "meeseeksd: Could not allocate memory!\n");
         exit(1);
     }
 
-    return podman_ver;
+    return version_heap;
 }

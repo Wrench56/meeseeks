@@ -2,6 +2,7 @@
 
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,12 +32,11 @@ static la_ssize_t tar_write_cb(
     return (la_ssize_t) len;
 }
 
-/* FIXME: Using chdir() is not thread-safe */
 static bool tar_dir(const char* dir, response_t* tar) {
-    int saved_cwd = open(".", O_RDONLY | O_DIRECTORY);
-    if (chdir(dir) != 0) {
+    struct archive* disk = archive_read_disk_new();
+    if (archive_read_disk_open(disk, dir) != ARCHIVE_OK) {
         fprintf(stderr, "meeseeksd: Could not pack \"%s\"!\n", dir);
-        close(saved_cwd);
+        archive_read_free(disk);
         return false;
     }
 
@@ -44,13 +44,21 @@ static bool tar_dir(const char* dir, response_t* tar) {
     archive_write_set_format_ustar(out);
     archive_write_open(out, tar, NULL, tar_write_cb, NULL);
 
-    struct archive* disk = archive_read_disk_new();
-    archive_read_disk_open(disk, ".");
-
+    const size_t prefix_len = strlen(dir) + 1;
+    char rel_path[PATH_MAX];
     char buf[8192];
     struct archive_entry* entry;
     while (archive_read_next_header(disk, &entry) == ARCHIVE_OK) {
         archive_read_disk_descend(disk);
+
+        const char* path = archive_entry_pathname(entry);
+        if (strlen(path) < prefix_len) {
+            /* Skip yourself */
+            continue;
+        }
+
+        snprintf(rel_path, sizeof(rel_path), "%s", path + prefix_len);
+        archive_entry_set_pathname(entry, rel_path);
         archive_write_header(out, entry);
 
         int fd = open(archive_entry_sourcepath(entry), O_RDONLY);
@@ -63,15 +71,13 @@ static bool tar_dir(const char* dir, response_t* tar) {
         }
     }
 
-    fchdir(saved_cwd);
-    close(saved_cwd);
     archive_read_free(disk);
     return archive_write_free(out) == ARCHIVE_OK;
 }
 
-static void print_build_log(void) {
-    const char* json = resp_chunk.memory;
-    size_t left = resp_chunk.size;
+static void print_build_log(const response_t* resp) {
+    const char* json = resp->memory;
+    size_t left = resp->size;
     yyjson_doc* doc;
     while (left > 0 &&
            (doc = yyjson_read(json, left, YYJSON_READ_STOP_WHEN_DONE))) {
@@ -86,12 +92,12 @@ static void print_build_log(void) {
     }
 }
 
-static char* parse_build_result(const char* template) {
+static char* parse_build_result(const char* template, const response_t* resp) {
     static const size_t sha_prefix_len = sizeof("sha256:") - 1;
 
     char* sha = NULL;
-    const char* json = resp_chunk.memory;
-    size_t left = resp_chunk.size;
+    const char* json = resp->memory;
+    size_t left = resp->size;
     yyjson_doc* doc;
     while (left > 0 &&
            (doc = yyjson_read(json, left, YYJSON_READ_STOP_WHEN_DONE))) {
@@ -99,13 +105,17 @@ static char* parse_build_result(const char* template) {
         yyjson_val* error = yyjson_obj_get(root, "error");
         yyjson_val* id = yyjson_ptr_get(root, "/aux/ID");
         if (yyjson_is_str(error)) {
-            print_build_log();
+            /* Keep one build's log together while others print too */
+            flockfile(stderr);
+            print_build_log(resp);
             fprintf(
                 stderr,
                 "meeseeksd: Building template \"%s\" failed: %s",
                 template,
                 yyjson_get_str(error)
             );
+            funlockfile(stderr);
+
             yyjson_doc_free(doc);
             free(sha);
             return NULL;
@@ -140,7 +150,8 @@ char* podman_build(const char* template) {
     snprintf(dir, sizeof(dir), PODMAN_TEMPLATES_DIR "%s", template);
 
     response_t tar = { 0 };
-    if (!tar_dir(dir, &tar)) {
+    podman_conn_t conn;
+    if (!tar_dir(dir, &tar) || !conn_open(&conn)) {
         free(tar.memory);
         return NULL;
     }
@@ -158,12 +169,17 @@ char* podman_build(const char* template) {
         NULL,
         "Content-Type: application/x-tar"
     );
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, tar.memory);
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t) tar.size);
+    curl_easy_setopt(conn.curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(conn.curl, CURLOPT_POSTFIELDS, tar.memory);
+    curl_easy_setopt(
+        conn.curl,
+        CURLOPT_POSTFIELDSIZE_LARGE,
+        (curl_off_t) tar.size
+    );
 
-    resp_reset();
-    char* sha = podman_get_url(endpoint) ? parse_build_result(template) : NULL;
+    char* sha = podman_request(&conn, endpoint)
+        ? parse_build_result(template, &conn.resp)
+        : NULL;
     if (sha == NULL) {
         fprintf(
             stderr,
@@ -172,12 +188,60 @@ char* podman_build(const char* template) {
         );
     }
 
-    /* Cleanup */
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, NULL);
-    curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, NULL);
+    conn_close(&conn);
     curl_slist_free_all(headers);
     free(tar.memory);
 
     return sha;
+}
+
+static void* build_thread(void* arg) {
+    podman_build_job_t* job = arg;
+    job->sha = podman_build(job->template);
+    return NULL;
+}
+
+void podman_build_start(podman_build_job_t* job, const char* template) {
+    job->template = template;
+    job->sha = NULL;
+    job->threaded = pthread_create(&job->thread, NULL, build_thread, job) == 0;
+    if (!job->threaded) {
+        build_thread(job);
+    }
+
+    printf("meeseeksd: Building \"%s\" template...\n", template);
+}
+
+char* podman_build_join(podman_build_job_t* job) {
+    if (job->threaded) {
+        pthread_join(job->thread, NULL);
+    }
+
+    return job->sha;
+}
+
+bool podman_build_level(const dep_level_t* level) {
+    /* + 1 so an empty level never asks for calloc(0) */
+    podman_build_job_t* jobs = calloc(level->count + 1, sizeof(*jobs));
+    if (jobs == NULL) {
+        fprintf(stderr, "meeseeksd: Could not allocate build jobs!\n");
+        exit(1);
+    }
+
+    for (size_t i = 0; i < level->count; i++) {
+        podman_build_start(&jobs[i], level->nodes[i]->name);
+    }
+
+    bool built = true;
+    for (size_t i = 0; i < level->count; i++) {
+        char* sha = podman_build_join(&jobs[i]);
+        if (sha == NULL) {
+            built = false;
+        }
+
+        free(sha);
+    }
+
+    free(jobs);
+    return built;
 }

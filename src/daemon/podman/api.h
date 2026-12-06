@@ -14,12 +14,16 @@ typedef struct {
     size_t size;
 } response_t;
 
-extern CURL* curl;
-extern CURLU* url;
-extern response_t resp_chunk;
+typedef struct {
+    CURL* curl;
+    CURLU* url;
+    response_t resp;
+} podman_conn_t;
 
 size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr);
-void resp_reset(void);
-bool podman_get_url(char* get_url);
+
+bool conn_open(podman_conn_t* conn);
+void conn_close(podman_conn_t* conn);
+bool podman_request(podman_conn_t* conn, const char* path);
 
 #endif // DAEMON_PODMAN_API_H

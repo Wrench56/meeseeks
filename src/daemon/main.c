@@ -102,11 +102,20 @@ int main(void) {
     char* version = podman_version();
     printf("meeseeksd: Podman version: %s\n", version);
     fflush(stdout);
+    free(version);
 
-    podman_build("base");
-    printf("meeseeksd: Container \"base\" built!\n");
+    dep_level_t* levels = build_dep_tree(NULL);
+    bool all_built = true;
+    for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
+        all_built &= podman_build_level(&levels[lvl]);
+    }
 
-    __attribute__((unused)) dep_level_t* levels = build_dep_tree(NULL);
+    if (all_built) {
+        printf("meeseeksd: All templates built!\n");
+    } else {
+        fprintf(stderr, "meeseeksd: Some templates failed to build!\n");
+    }
+    fflush(stdout);
 
     link_socket();
     int lsock = listen_socket();

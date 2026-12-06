@@ -9,10 +9,6 @@
 
 #include "daemon/podman/api.h"
 
-CURL* curl = NULL;
-CURLU* url = NULL;
-response_t resp_chunk = { 0 };
-
 size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr) {
     const size_t realsize = size * nmemb;
     response_t* mem = (response_t*) userptr;
@@ -35,16 +31,33 @@ size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr) {
     return realsize;
 }
 
-void resp_reset(void) {
-    free(resp_chunk.memory);
-    resp_chunk.memory = NULL;
-    resp_chunk.size = 0;
+void conn_close(podman_conn_t* conn) {
+    curl_url_cleanup(conn->url);
+    curl_easy_cleanup(conn->curl);
+    free(conn->resp.memory);
 }
 
-bool podman_get_url(char* get_url) {
-    curl_url_set(url, CURLUPART_PATH, get_url, 0);
-    curl_easy_setopt(curl, CURLOPT_CURLU, url);
-    CURLcode result = curl_easy_perform(curl);
+bool conn_open(podman_conn_t* conn) {
+    *conn = (podman_conn_t) { .curl = curl_easy_init(), .url = curl_url() };
+    if (conn->curl == NULL || conn->url == NULL ||
+        curl_url_set(conn->url, CURLUPART_URL, PODMAN_BASEURL, 0) !=
+            CURLUE_OK) {
+        fprintf(stderr, "meeseeksd: Could not set up a Podman connection!\n");
+        conn_close(conn);
+        return false;
+    }
+
+    curl_easy_setopt(conn->curl, CURLOPT_UNIX_SOCKET_PATH, PODMAN_SOCK);
+    curl_easy_setopt(conn->curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(conn->curl, CURLOPT_WRITEFUNCTION, mem_cb);
+    curl_easy_setopt(conn->curl, CURLOPT_WRITEDATA, (void*) &conn->resp);
+    return true;
+}
+
+bool podman_request(podman_conn_t* conn, const char* path) {
+    curl_url_set(conn->url, CURLUPART_PATH, path, 0);
+    curl_easy_setopt(conn->curl, CURLOPT_CURLU, conn->url);
+    CURLcode result = curl_easy_perform(conn->curl);
     if (result != CURLE_OK) {
         fprintf(
             stderr,
@@ -55,15 +68,15 @@ bool podman_get_url(char* get_url) {
     }
 
     long response_code = 404;
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
+    curl_easy_getinfo(conn->curl, CURLINFO_RESPONSE_CODE, &response_code);
     if (response_code < 200 || response_code > 399) {
         fprintf(
             stderr,
             "meeseeksd: Podman API request " PODMAN_BASEURL "%s failed with "
             "%ld: %s\n",
-            get_url,
+            path,
             response_code,
-            resp_chunk.memory != NULL ? resp_chunk.memory : ""
+            conn->resp.memory != NULL ? conn->resp.memory : ""
         );
         return false;
     }
