@@ -110,3 +110,27 @@ bool podman_start_all(void) {
     nvlist_destroy(list);
     return started;
 }
+
+bool podman_rm(const char* name) {
+    nvlist_t* list = podman_ls();
+    if (list == NULL || !nvlist_exists_string(list, name)) {
+        fprintf(stderr, "meeseeksd: No container \"%s\" to remove!\n", name);
+        nvlist_destroy(list);
+        return false;
+    }
+
+    nvlist_destroy(list);
+
+    podman_conn_t conn;
+    if (!conn_open(&conn)) {
+        return false;
+    }
+
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "containers/%s?force=true", name);
+    curl_easy_setopt(conn.curl, CURLOPT_CUSTOMREQUEST, "DELETE");
+    bool removed = podman_request(&conn, path);
+
+    conn_close(&conn);
+    return removed;
+}
