@@ -44,7 +44,9 @@ char* podman_run(const char* template, const char* name) {
     /* Podman picks a random name if one was not supplied... */
     char create[PATH_MAX];
     if (name != NULL) {
-        snprintf(create, sizeof(create), "containers/create?name=%s", name);
+        char* escaped = curl_easy_escape(conn.curl, name, 0);
+        snprintf(create, sizeof(create), "containers/create?name=%s", escaped);
+        curl_free(escaped);
     } else {
         snprintf(create, sizeof(create), "containers/create");
     }
