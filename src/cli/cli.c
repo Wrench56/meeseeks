@@ -34,6 +34,35 @@ int cli_ls(int fd) {
     return 0;
 }
 
+int cli_templates(int fd) {
+    nvlist_t* req = nvlist_create(0);
+    nvlist_add_number(req, "cmd", MSG_LS_TEMPLATES);
+
+    nvlist_t* res = nvlist_xfer(fd, req, 0);
+    if (res == NULL) {
+        fprintf(stderr, "No response from the daemon!\n");
+        return 1;
+    }
+
+    if (nvlist_get_number(res, "error") != 0 ||
+        !nvlist_exists_nvlist(res, "templates")) {
+        fprintf(stderr, "The daemon could not list templates!\n");
+        nvlist_destroy(res);
+        return 1;
+    }
+
+    const nvlist_t* templates = nvlist_get_nvlist(res, "templates");
+    int type;
+    void* cookie = NULL;
+    const char* name;
+    while ((name = nvlist_next(templates, &type, &cookie)) != NULL) {
+        printf("%s\t%s\n", name, nvlist_get_string(templates, name));
+    }
+
+    nvlist_destroy(res);
+    return 0;
+}
+
 int cli_rm(int fd, const char* name) {
     nvlist_t* req = nvlist_create(0);
     nvlist_add_number(req, "cmd", MSG_RM);
