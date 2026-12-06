@@ -17,6 +17,9 @@
 #include "daemon/deptree.h"
 #include "daemon/podman/podman.h"
 
+/* The templates from the last scan */
+static dep_level_t* levels = NULL;
+
 static int listen_socket(void) {
     struct group* group = getgrnam(MEESEEKS_GROUP);
     if (group == NULL) {
@@ -87,6 +90,24 @@ static nvlist_t* handle(const nvlist_t* req) {
         case MSG_RELEASE_LEASE:
             nvlist_add_number(res, "error", ENOSYS);
             break;
+        case MSG_LS_TEMPLATES:
+            {
+                nvlist_t* templates = nvlist_create(0);
+                for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
+                    for (size_t i = 0; i < levels[lvl].count; i++) {
+                        const dep_node_t* t = levels[lvl].nodes[i];
+                        nvlist_add_string(
+                            templates,
+                            t->name,
+                            t->depends_on != NULL ? t->depends_on : ""
+                        );
+                    }
+                }
+
+                nvlist_add_number(res, "error", 0);
+                nvlist_move_nvlist(res, "templates", templates);
+                break;
+            }
         case MSG_LS:
             {
                 nvlist_t* containers = podman_ls();
@@ -128,7 +149,7 @@ int main(void) {
     fflush(stdout);
     free(version);
 
-    dep_level_t* levels = build_dep_tree(NULL);
+    levels = build_dep_tree(levels);
     bool all_built = true;
     for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
         all_built &= podman_build_level(&levels[lvl]);
