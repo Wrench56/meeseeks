@@ -55,6 +55,9 @@ bool conn_open(podman_conn_t* conn) {
 }
 
 bool podman_request(podman_conn_t* conn, const char* path) {
+    free(conn->resp.memory);
+    conn->resp = (response_t) { 0 };
+
     curl_url_set(conn->url, CURLUPART_PATH, path, 0);
     curl_easy_setopt(conn->curl, CURLOPT_CURLU, conn->url);
     CURLcode result = curl_easy_perform(conn->curl);
