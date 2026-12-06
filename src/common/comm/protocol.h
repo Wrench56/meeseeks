@@ -25,6 +25,11 @@ typedef enum {
     MSG_INVALID = 0,
     MSG_ACQUIRE_LEASE = 1,
     MSG_RELEASE_LEASE = 2,
+    MSG_LS_TEMPLATES = 3,
+    MSG_LS = 4,
+    MSG_CREATE = 5,
+    MSG_ATTACH = 6,
+    MSG_RM = 7,
 } msg_type_t;
 
 #endif // COMMON_COMM_PROTOCOL
