@@ -4,11 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/nv.h>
 
 #include <curl/curl.h>
 #include <yyjson.h>
 
 #include "daemon/podman/api.h"
+#include "daemon/podman/ls.h"
 #include "daemon/podman/run.h"
 
 char* podman_run(const char* template, const char* name) {
@@ -84,34 +86,27 @@ char* podman_run(const char* template, const char* name) {
 }
 
 bool podman_start_all(void) {
+    nvlist_t* list = podman_ls();
     podman_conn_t conn;
-    if (!conn_open(&conn) ||
-        !podman_request(&conn, "containers/json?all=true")) {
-        fprintf(stderr, "meeseeksd: Could not list containers!\n");
+    if (list == NULL || !conn_open(&conn)) {
+        nvlist_destroy(list);
         return false;
     }
 
-    yyjson_doc* doc = yyjson_read(conn.resp.memory, conn.resp.size, 0);
     curl_easy_setopt(conn.curl, CURLOPT_POSTFIELDS, "");
 
-    size_t i;
-    size_t count;
-    char path[128];
-    yyjson_val* container;
+    int type;
+    void* cookie = NULL;
+    const char* name;
+    char path[PATH_MAX];
     bool started = true;
-    yyjson_arr_foreach(yyjson_doc_get_root(doc), i, count, container) {
-        const char* id = yyjson_get_str(yyjson_obj_get(container, "Id"));
-        if (!yyjson_ptr_get(container, "/Labels/" PODMAN_TEMPLATE_LABEL) ||
-            id == NULL) {
-            continue;
-        }
-
+    while ((name = nvlist_next(list, &type, &cookie)) != NULL) {
         /* Already running answers 304 */
-        snprintf(path, sizeof(path), "containers/%s/start", id);
+        snprintf(path, sizeof(path), "containers/%s/start", name);
         started &= podman_request(&conn, path);
     }
 
-    yyjson_doc_free(doc);
     conn_close(&conn);
+    nvlist_destroy(list);
     return started;
 }
