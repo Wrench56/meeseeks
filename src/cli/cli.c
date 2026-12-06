@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <sys/nv.h>
 
 #include "cli/cli.h"
@@ -30,5 +31,26 @@ int cli_ls(int fd) {
     }
 
     nvlist_destroy(res);
+    return 0;
+}
+
+int cli_rm(int fd, const char* name) {
+    nvlist_t* req = nvlist_create(0);
+    nvlist_add_number(req, "cmd", MSG_RM);
+    nvlist_add_string(req, "name", name);
+
+    nvlist_t* res = nvlist_xfer(fd, req, 0);
+    if (res == NULL) {
+        fprintf(stderr, "No response from the daemon!\n");
+        return 1;
+    }
+
+    int err = (int) nvlist_get_number(res, "error");
+    nvlist_destroy(res);
+    if (err != 0) {
+        fprintf(stderr, "Could not remove \"%s\": %s\n", name, strerror(err));
+        return 1;
+    }
+
     return 0;
 }

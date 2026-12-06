@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,8 +11,10 @@
 #define DAEMON_USER "user"
 
 int main(int argc, char** argv) {
-    if (argc != 2 || strcmp(argv[1], "ls") != 0) {
-        fprintf(stderr, "usage: meeseeks ls\n");
+    bool ls = argc == 2 && strcmp(argv[1], "ls") == 0;
+    bool rm = argc == 3 && strcmp(argv[1], "rm") == 0;
+    if (!ls && !rm) {
+        fprintf(stderr, "usage: meeseeks ls\n       meeseeks rm <name>\n");
         return 1;
     }
 
@@ -35,7 +38,11 @@ int main(int argc, char** argv) {
         goto disconnect;
     }
 
-    rc = cli_ls(bridge_fd(&bridge));
+    if (ls) {
+        rc = cli_ls(bridge_fd(&bridge));
+    } else {
+        rc = cli_rm(bridge_fd(&bridge), argv[2]);
+    }
     bridge_destroy(&bridge);
 
 disconnect:
