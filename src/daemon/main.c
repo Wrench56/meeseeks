@@ -120,6 +120,23 @@ static nvlist_t* handle(const nvlist_t* req) {
                 nvlist_move_nvlist(res, "containers", containers);
                 break;
             }
+        case MSG_CREATE:
+            {
+                const char* template = dnvlist_get_string(
+                    req,
+                    "template",
+                    NULL
+                );
+                const char* name = dnvlist_get_string(req, "name", NULL);
+                char* id = NULL;
+                if (template != NULL && name != NULL) {
+                    id = podman_run(template, name);
+                }
+
+                nvlist_add_number(res, "error", id != NULL ? 0 : EINVAL);
+                free(id);
+                break;
+            }
         case MSG_RM:
             {
                 const char* name = dnvlist_get_string(req, "name", NULL);
