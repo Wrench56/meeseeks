@@ -60,7 +60,12 @@ ssh_session ssh_connect_daemon(const char* host, const char* user) {
     }
 
     int err = ssh_options_set(session, SSH_OPTIONS_HOST, host);
-    err |= ssh_options_set(session, SSH_OPTIONS_USER, user);
+
+    /* The SSH client can automatically add a user based on its config! */
+    if (user != NULL) {
+        err |= ssh_options_set(session, SSH_OPTIONS_USER, user);
+    }
+
     if (err) {
         goto fail;
     }
