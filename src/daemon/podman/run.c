@@ -19,6 +19,10 @@ char* podman_run(const char* template, const char* name) {
     yyjson_mut_val* root = yyjson_mut_obj(doc);
     yyjson_mut_doc_set_root(doc, root);
     yyjson_mut_obj_add_str(doc, root, "Image", image);
+
+    /* Marks the container as a Meeseeks specific one */
+    yyjson_mut_val* labels = yyjson_mut_obj_add_obj(doc, root, "Labels");
+    yyjson_mut_obj_add_str(doc, labels, PODMAN_TEMPLATE_LABEL, template);
     char* body = yyjson_mut_write(doc, 0, NULL);
     yyjson_mut_doc_free(doc);
 
@@ -77,4 +81,37 @@ char* podman_run(const char* template, const char* name) {
     curl_slist_free_all(headers);
     free(body);
     return id;
+}
+
+bool podman_start_all(void) {
+    podman_conn_t conn;
+    if (!conn_open(&conn) ||
+        !podman_request(&conn, "containers/json?all=true")) {
+        fprintf(stderr, "meeseeksd: Could not list containers!\n");
+        return false;
+    }
+
+    yyjson_doc* doc = yyjson_read(conn.resp.memory, conn.resp.size, 0);
+    curl_easy_setopt(conn.curl, CURLOPT_POSTFIELDS, "");
+
+    size_t i;
+    size_t count;
+    char path[128];
+    yyjson_val* container;
+    bool started = true;
+    yyjson_arr_foreach(yyjson_doc_get_root(doc), i, count, container) {
+        const char* id = yyjson_get_str(yyjson_obj_get(container, "Id"));
+        if (!yyjson_ptr_get(container, "/Labels/" PODMAN_TEMPLATE_LABEL) ||
+            id == NULL) {
+            continue;
+        }
+
+        /* Already running answers 304 */
+        snprintf(path, sizeof(path), "containers/%s/start", id);
+        started &= podman_request(&conn, path);
+    }
+
+    yyjson_doc_free(doc);
+    conn_close(&conn);
+    return started;
 }

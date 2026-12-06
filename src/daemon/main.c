@@ -117,6 +117,10 @@ int main(void) {
     }
     fflush(stdout);
 
+    if (!podman_start_all()) {
+        fprintf(stderr, "meeseeksd: Some containers failed to start!\n");
+    }
+
     link_socket();
     int lsock = listen_socket();
     for (;;) {
