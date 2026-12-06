@@ -1,32 +1,20 @@
 #include <stdio.h>
-#include <sys/nv.h>
+#include <string.h>
 
 #include "cli/bridge.h"
+#include "cli/cli.h"
 #include "common/comm/protocol.h"
 #include "common/comm/ssh.h"
 
 #define DAEMON_HOST "host"
 #define DAEMON_USER "user"
 
-static int request(int fd) {
-    nvlist_t* req = nvlist_create(0);
-    nvlist_add_number(req, "cmd", MSG_ACQUIRE_LEASE);
-
-    nvlist_t* res = nvlist_xfer(fd, req, 0);
-    if (res == NULL) {
-        fprintf(stderr, "No response from the daemon!\n");
+int main(int argc, char** argv) {
+    if (argc != 2 || strcmp(argv[1], "ls") != 0) {
+        fprintf(stderr, "usage: meeseeks ls\n");
         return 1;
     }
 
-    /* TODO: Process response. */
-    int err = nvlist_get_number(res, "error");
-    printf("Error %i\n", err);
-
-    nvlist_destroy(res);
-    return 0;
-}
-
-int main(void) {
     ssh_session session = ssh_connect_daemon(DAEMON_HOST, DAEMON_USER);
     if (session == NULL) {
         fprintf(stderr, "Can't connect to %s@%s!\n", DAEMON_USER, DAEMON_HOST);
@@ -47,7 +35,7 @@ int main(void) {
         goto disconnect;
     }
 
-    rc = request(bridge_fd(&bridge));
+    rc = cli_ls(bridge_fd(&bridge));
     bridge_destroy(&bridge);
 
 disconnect:
