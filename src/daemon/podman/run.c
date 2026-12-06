@@ -66,6 +66,21 @@ char* podman_run(const char* template, const char* name) {
     yyjson_mut_val* binds = yyjson_mut_obj_add_arr(doc, host, "Binds");
     yyjson_mut_arr_add_str(doc, binds, bind);
 
+    /*
+     * FIXME: Drop once Podman is patched!
+     *
+     * On FreeBSD, meeseeksd runs Podman inside a jail:
+     * https://github.com/Wrench56/jails/tree/main/jails/meeseeks
+     *
+     * For bridge networking, Podman gives every container its own network
+     * jail, created with devfs_ruleset=4 and enforce_statfs=0 hardcoded...
+     * A nested jail can't have a different ruleset or a lower
+     * enforce_statfs than its parent, so creating it fails.
+     * With host networking, the container shares the meeseeks
+     * jail's network, and no network jail is created at all.
+     */
+    yyjson_mut_obj_add_str(doc, host, "NetworkMode", "host");
+
     /* Marks the container as a Meeseeks specific one */
     yyjson_mut_val* labels = yyjson_mut_obj_add_obj(doc, root, "Labels");
     yyjson_mut_obj_add_str(doc, labels, PODMAN_TEMPLATE_LABEL, template);

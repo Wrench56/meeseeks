@@ -156,11 +156,18 @@ char* podman_build(const char* template) {
         return NULL;
     }
 
+    /*
+     * FIXME: Drop networkmode=host once Podman is patched!
+     *
+     * Every RUN step is a container too...
+     * Due to the bug described in podman_run(), we have to force
+     * host network mode.
+     */
     char endpoint[PATH_MAX];
     snprintf(
         endpoint,
         sizeof(endpoint),
-        "build?t=localhost/%s&dockerfile=%s&forcerm=1",
+        "build?t=localhost/%s&dockerfile=%s&forcerm=1&networkmode=host",
         template,
         containerfile
     );
