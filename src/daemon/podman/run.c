@@ -1,26 +1,70 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <errno.h>
 #include <limits.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/nv.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <curl/curl.h>
 #include <yyjson.h>
 
+#include "common/comm/protocol.h"
 #include "daemon/podman/api.h"
 #include "daemon/podman/ls.h"
 #include "daemon/podman/run.h"
 
 char* podman_run(const char* template, const char* name) {
+    if (name[0] == '\0' || name[0] == '.' || strchr(name, '/') != NULL) {
+        return NULL;
+    }
+
+    const struct passwd* pw = getpwnam(PODMAN_AGENT_USER);
+    if (pw == NULL) {
+        fprintf(
+            stderr,
+            "meeseeksd: User %s doesn't exist\n",
+            PODMAN_AGENT_USER
+        );
+        return NULL;
+    }
+
+    /*
+     * Bind /var/run/meeseeks/ in the container to be at
+     * /var/run/meeseeks/c/<containername>/
+     * 
+     * The reason for this is so dtach can share its UNIX
+     * socket inside the container with the host, and eventually
+     * the client connects to it through SSH.
+     */
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), MEESEEKS_AGENT_DIR "/%s", name);
+    if ((mkdir(dir, 0700) < 0 && errno != EEXIST) ||
+        chown(dir, pw->pw_uid, pw->pw_gid) < 0) {
+        fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
+        return NULL;
+    }
+
     char image[PATH_MAX];
+    char user[32];
+    char bind[sizeof(dir) + sizeof(":/var/run/meeseeks")];
     snprintf(image, sizeof(image), "localhost/%s", template);
+    snprintf(user, sizeof(user), "%u:%u", pw->pw_uid, pw->pw_gid);
+    snprintf(bind, sizeof(bind), "%s:/var/run/meeseeks", dir);
 
     yyjson_mut_doc* doc = yyjson_mut_doc_new(NULL);
     yyjson_mut_val* root = yyjson_mut_obj(doc);
     yyjson_mut_doc_set_root(doc, root);
     yyjson_mut_obj_add_str(doc, root, "Image", image);
+    yyjson_mut_obj_add_str(doc, root, "User", user);
+
+    yyjson_mut_val* host = yyjson_mut_obj_add_obj(doc, root, "HostConfig");
+    yyjson_mut_val* binds = yyjson_mut_obj_add_arr(doc, host, "Binds");
+    yyjson_mut_arr_add_str(doc, binds, bind);
 
     /* Marks the container as a Meeseeks specific one */
     yyjson_mut_val* labels = yyjson_mut_obj_add_obj(doc, root, "Labels");
@@ -41,15 +85,10 @@ char* podman_run(const char* template, const char* name) {
     curl_easy_setopt(conn.curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(conn.curl, CURLOPT_POSTFIELDS, body);
 
-    /* Podman picks a random name if one was not supplied... */
     char create[PATH_MAX];
-    if (name != NULL) {
-        char* escaped = curl_easy_escape(conn.curl, name, 0);
-        snprintf(create, sizeof(create), "containers/create?name=%s", escaped);
-        curl_free(escaped);
-    } else {
-        snprintf(create, sizeof(create), "containers/create");
-    }
+    char* escaped = curl_easy_escape(conn.curl, name, 0);
+    snprintf(create, sizeof(create), "containers/create?name=%s", escaped);
+    curl_free(escaped);
 
     char* id = NULL;
     if (podman_request(&conn, create)) {

@@ -21,6 +21,10 @@
 #define MEESEEKS_SOCK_LINK "/tmp/me6.sock"
 #define MEESEEKS_GROUP "meeseeks"
 
+/* The directory containing the dtach UNIX socket per container */
+#define MEESEEKS_AGENT_DIR "/var/run/meeseeks/c"
+#define MEESEEKS_AGENT_LINK "/tmp/me6.d"
+
 typedef enum {
     MSG_INVALID = 0,
     MSG_ACQUIRE_LEASE = 1,

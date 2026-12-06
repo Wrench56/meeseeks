@@ -38,9 +38,11 @@ static int listen_socket(void) {
         exit(1);
     }
 
-    umask(0117);
+    mode_t omask = umask(0117);
     unlink(MEESEEKS_SOCK_PATH);
-    if (bind(fd, (struct sockaddr*) &addr, sizeof(addr)) < 0) {
+    int bound = bind(fd, (struct sockaddr*) &addr, sizeof(addr));
+    umask(omask);
+    if (bound < 0) {
         fprintf(
             stderr,
             "meeseeksd: bind %s: %s\n",
@@ -69,14 +71,13 @@ static int listen_socket(void) {
 }
 
 static void link_socket(void) {
+    mkdir(MEESEEKS_AGENT_DIR, 0755);
+
+    unlink(MEESEEKS_AGENT_LINK);
     unlink(MEESEEKS_SOCK_LINK);
-    if (symlink(MEESEEKS_SOCK_PATH, MEESEEKS_SOCK_LINK) < 0) {
-        fprintf(
-            stderr,
-            "meeseeksd: symlink %s: %s\n",
-            MEESEEKS_SOCK_LINK,
-            strerror(errno)
-        );
+    if (symlink(MEESEEKS_AGENT_DIR, MEESEEKS_AGENT_LINK) < 0 ||
+        symlink(MEESEEKS_SOCK_PATH, MEESEEKS_SOCK_LINK) < 0) {
+        fprintf(stderr, "meeseeksd: symlink: %s\n", strerror(errno));
         exit(1);
     }
 }

@@ -5,6 +5,8 @@
 
 #define PODMAN_TEMPLATE_LABEL "meeseeks.template"
 
+#define PODMAN_AGENT_USER "meeseeksagent"
+
 char* podman_run(const char* template, const char* name);
 bool podman_start_all(void);
 bool podman_rm(const char* name);
