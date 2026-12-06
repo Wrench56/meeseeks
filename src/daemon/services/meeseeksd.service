@@ -1,13 +1,14 @@
 [Unit]
 Description=Meeseeks Daemon
-After=network.target
+Requires=podman.socket
+After=network.target podman.socket
 
 [Service]
 ExecStart=/usr/local/bin/meeseeksd
 Restart=always
 RestartSec=3
-User=meeseeks
 Group=meeseeks
+WorkingDirectory=/usr/local/share/meeseeks
 RuntimeDirectory=meeseeks
 RuntimeDirectoryMode=0750
 

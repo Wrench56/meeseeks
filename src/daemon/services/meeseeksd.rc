@@ -11,16 +11,16 @@ rcvar="meeseeksd_enable"
 
 load_rc_config $name
 : ${meeseeksd_enable:="NO"}
-: ${meeseeksd_user:="meeseeks"}
 
 pidfile="/var/run/${name}.pid"
+meeseeksd_chdir="/usr/local/share/meeseeks"
 
 command="/usr/sbin/daemon"
-command_args="-r -P ${pidfile} -T ${name} -u ${meeseeksd_user} /usr/local/bin/meeseeksd"
+command_args="-r -P ${pidfile} -T ${name} /usr/local/bin/meeseeksd"
 start_precmd="${name}_prestart"
 
 meeseeksd_prestart() {
-    install -d -o ${meeseeksd_user} -g meeseeks -m 0750 /var/run/meeseeks
+    install -d -o root -g meeseeks -m 0750 /var/run/meeseeks
 }
 
 run_rc_command "$1"

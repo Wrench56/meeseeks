@@ -3,7 +3,7 @@
 name="meeseeksd"
 description="Meeseeks daemon"
 command="/usr/local/bin/meeseeksd"
-command_user="meeseeks:meeseeks"
+directory="/usr/local/share/meeseeks"
 
 supervisor="supervise-daemon"
 respawn_delay=5
@@ -17,5 +17,5 @@ depend() {
 }
 
 start_pre() {
-    checkpath -d -o "${command_user}" -m 0750 /var/run/meeseeks
+    checkpath -d -o root:meeseeks -m 0750 /var/run/meeseeks
 }
