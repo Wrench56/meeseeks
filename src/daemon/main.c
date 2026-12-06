@@ -99,6 +99,18 @@ static nvlist_t* handle(const nvlist_t* req) {
                 nvlist_move_nvlist(res, "containers", containers);
                 break;
             }
+        case MSG_RM:
+            {
+                const char* name = dnvlist_get_string(req, "name", NULL);
+                if (name == NULL) {
+                    nvlist_add_number(res, "error", EINVAL);
+                } else if (!podman_rm(name)) {
+                    nvlist_add_number(res, "error", ENOENT);
+                } else {
+                    nvlist_add_number(res, "error", 0);
+                }
+                break;
+            }
         default:
             nvlist_add_number(res, "error", EINVAL);
     }
