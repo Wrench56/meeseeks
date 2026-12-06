@@ -13,12 +13,14 @@
 int main(int argc, char** argv) {
     bool ls = argc == 2 && strcmp(argv[1], "ls") == 0;
     bool templates = argc == 2 && strcmp(argv[1], "templates") == 0;
+    bool create = argc == 4 && strcmp(argv[1], "create") == 0;
     bool rm = argc == 3 && strcmp(argv[1], "rm") == 0;
-    if (!ls && !templates && !rm) {
+    if (!ls && !templates && !create && !rm) {
         fprintf(
             stderr,
             "usage: meeseeks ls\n"
             "       meeseeks templates\n"
+            "       meeseeks create <template> <name>\n"
             "       meeseeks rm <name>\n"
         );
         return 1;
@@ -48,6 +50,8 @@ int main(int argc, char** argv) {
         rc = cli_ls(bridge_fd(&bridge));
     } else if (templates) {
         rc = cli_templates(bridge_fd(&bridge));
+    } else if (create) {
+        rc = cli_create(bridge_fd(&bridge), argv[2], argv[3]);
     } else {
         rc = cli_rm(bridge_fd(&bridge), argv[2]);
     }
