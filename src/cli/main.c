@@ -1,14 +1,12 @@
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cli/bridge.h"
 #include "cli/cli.h"
 #include "common/comm/protocol.h"
 #include "common/comm/ssh.h"
-
-#define DAEMON_HOST "host"
-#define DAEMON_USER "user"
 
 int main(int argc, char** argv) {
     bool ls = argc == 2 && strcmp(argv[1], "ls") == 0;
@@ -26,9 +24,16 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    ssh_session session = ssh_connect_daemon(DAEMON_HOST, DAEMON_USER);
+    const char* host = getenv("MEESEEKS_HOST");
+    const char* user = getenv("MEESEEKS_USER");
+    if (host == NULL) {
+        fprintf(stderr, "Set MEESEEKS_HOST to the daemon's host!\n");
+        return 1;
+    }
+
+    ssh_session session = ssh_connect_daemon(host, user);
     if (session == NULL) {
-        fprintf(stderr, "Can't connect to %s@%s!\n", DAEMON_USER, DAEMON_HOST);
+        fprintf(stderr, "Can't connect to %s!\n", host);
         return 1;
     }
 
