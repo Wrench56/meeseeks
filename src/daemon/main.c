@@ -87,6 +87,18 @@ static nvlist_t* handle(const nvlist_t* req) {
         case MSG_RELEASE_LEASE:
             nvlist_add_number(res, "error", ENOSYS);
             break;
+        case MSG_LS:
+            {
+                nvlist_t* containers = podman_ls();
+                if (containers == NULL) {
+                    nvlist_add_number(res, "error", EIO);
+                    break;
+                }
+
+                nvlist_add_number(res, "error", 0);
+                nvlist_move_nvlist(res, "containers", containers);
+                break;
+            }
         default:
             nvlist_add_number(res, "error", EINVAL);
     }
