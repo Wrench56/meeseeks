@@ -167,7 +167,8 @@ char* podman_build(const char* template) {
     snprintf(
         endpoint,
         sizeof(endpoint),
-        "build?t=localhost/%s&dockerfile=%s&forcerm=1&networkmode=host",
+        "build?t=localhost/%s&dockerfile=%s&forcerm=1&networkmode=host"
+        "&nohosts=1",
         template,
         containerfile
     );
