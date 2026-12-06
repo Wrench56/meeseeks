@@ -1,0 +1,16 @@
+FROM ghcr.io/freebsd/freebsd-toolchain:15.1
+
+ARG DTACH_REF=af9be7683d01a5e8b9fff71b4fa492baa97a2fa9
+
+RUN env ASSUME_ALWAYS_YES=yes pkg bootstrap \
+ && fetch -o - https://github.com/Wrench56/dtach/archive/${DTACH_REF}.tar.gz | tar -xz -C /tmp \
+ && cd /tmp/dtach-${DTACH_REF} && ./configure && make && install -m 755 dtach /usr/local/bin/ \
+ && cd / && rm -rf /tmp/dtach-${DTACH_REF}
+
+RUN pkg install -y npm \
+ && npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
+ && npm cache clean --force && pkg clean -ay
+
+RUN mkdir -p /var/run/meeseeks
+ENV TERM=xterm-256color
+CMD ["dtach", "-N", "/var/run/meeseeks/agent.sock", "pi"]
