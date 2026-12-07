@@ -7,7 +7,8 @@ RUN env ASSUME_ALWAYS_YES=yes pkg bootstrap \
  && cd /tmp/dtach-${DTACH_REF} && ./configure && make && mkdir -p /usr/local/bin && install -m 755 dtach /usr/local/bin/ \
  && cd / && rm -rf /tmp/dtach-${DTACH_REF}
 
-RUN pkg install -y npm \
+# fd-find and ripgrep are optional Pi dependencies
+RUN pkg install -y npm fd-find ripgrep \
  && npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
  && npm cache clean --force && pkg clean -ay
 
