@@ -11,6 +11,7 @@ RUN dnf -y upgrade \
 
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent && npm cache clean --force
 
-RUN mkdir -p /var/run/meeseeks
+RUN mkdir -p /var/run/meeseeks && mkdir -p -m 1777 /home/agent
+ENV HOME=/home/agent
 ENV TERM=xterm-256color
 CMD ["dtach", "-N", "/var/run/meeseeks/agent.sock", "pi"]
