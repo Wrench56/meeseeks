@@ -17,6 +17,56 @@
 #include "daemon/podman/ls.h"
 #include "daemon/podman/run.h"
 
+/* ocijail turns annotations with this prefix into jail parameters */
+#define JAIL_PREFIX "org.freebsd.jail."
+
+/* Templates ask for jail parameters with labels on their image */
+static bool add_jail_annotations(
+    podman_conn_t* conn,
+    const char* template,
+    yyjson_mut_doc* doc,
+    yyjson_mut_val* host
+) {
+    char path[PATH_MAX];
+    char* escaped = curl_easy_escape(conn->curl, template, 0);
+    snprintf(path, sizeof(path), "images/localhost/%s/json", escaped);
+    curl_free(escaped);
+
+    yyjson_doc* image = podman_request(conn, path)
+        ? yyjson_read(conn->resp.memory, conn->resp.size, 0)
+        : NULL;
+    if (image == NULL) {
+        fprintf(
+            stderr,
+            "meeseeksd: Could not inspect the image of template \"%s\"!\n",
+            template
+        );
+        return false;
+    }
+
+    yyjson_mut_val* annotations = yyjson_mut_obj_add_obj(
+        doc,
+        host,
+        "Annotations"
+    );
+    yyjson_val* labels = yyjson_doc_ptr_get(image, "/Config/Labels");
+    yyjson_val *key, *val;
+    size_t idx, max;
+    yyjson_obj_foreach(labels, idx, max, key, val) {
+        if (strncmp(yyjson_get_str(key), JAIL_PREFIX, strlen(JAIL_PREFIX)) ==
+            0) {
+            yyjson_mut_obj_add(
+                annotations,
+                yyjson_val_mut_copy(doc, key),
+                yyjson_val_mut_copy(doc, val)
+            );
+        }
+    }
+
+    yyjson_doc_free(image);
+    return true;
+}
+
 char* podman_run(const char* template, const char* name) {
     if (name[0] == '\0' || name[0] == '.' || strchr(name, '/') != NULL) {
         return NULL;
@@ -38,6 +88,11 @@ char* podman_run(const char* template, const char* name) {
         return NULL;
     }
 
+    podman_conn_t conn;
+    if (!conn_open(&conn)) {
+        return NULL;
+    }
+
     char image[PATH_MAX];
     char user[32];
     char bind[sizeof(dir) + sizeof(":/var/run/meeseeks")];
@@ -54,6 +109,11 @@ char* podman_run(const char* template, const char* name) {
     yyjson_mut_val* host = yyjson_mut_obj_add_obj(doc, root, "HostConfig");
     yyjson_mut_val* binds = yyjson_mut_obj_add_arr(doc, host, "Binds");
     yyjson_mut_arr_add_str(doc, binds, bind);
+    if (!add_jail_annotations(&conn, template, doc, host)) {
+        yyjson_mut_doc_free(doc);
+        conn_close(&conn);
+        return NULL;
+    }
 
     /*
      * FIXME: Drop once Podman is patched!
@@ -75,10 +135,8 @@ char* podman_run(const char* template, const char* name) {
     yyjson_mut_obj_add_str(doc, labels, PODMAN_TEMPLATE_LABEL, template);
     char* body = yyjson_mut_write(doc, 0, NULL);
     yyjson_mut_doc_free(doc);
-
-    podman_conn_t conn;
-    if (body == NULL || !conn_open(&conn)) {
-        free(body);
+    if (body == NULL) {
+        conn_close(&conn);
         return NULL;
     }
 
