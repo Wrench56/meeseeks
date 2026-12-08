@@ -27,7 +27,7 @@ int cli_ls(int fd) {
     void* cookie = NULL;
     const char* name;
     while ((name = nvlist_next(containers, &type, &cookie)) != NULL) {
-        printf("%s\t%s\n", name, nvlist_get_string(containers, name));
+        printf("%s [%s]\n", name, nvlist_get_string(containers, name));
     }
 
     nvlist_destroy(res);
@@ -56,7 +56,7 @@ int cli_templates(int fd) {
     void* cookie = NULL;
     const char* name;
     while ((name = nvlist_next(templates, &type, &cookie)) != NULL) {
-        printf("%s\t%s\n", name, nvlist_get_string(templates, name));
+        printf("%s [%s]\n", name, nvlist_get_string(templates, name));
     }
 
     nvlist_destroy(res);
