@@ -15,15 +15,30 @@ int cli_attach(int fd) {
      * You can also get this working with vanilla dtach using a
      * temporary relay socket, but for now, I am too lazy to do it.
      * Besides, on the client, it is beneficial to run my fork anyways,
-     * as Kitty features are supported better by it.
+     * as Kitty features are supported better by it. Also, redrawing Pi
+     * correctly depends on the newly added resize redraw method...
      */
     char sock[16];
     snprintf(sock, sizeof(sock), "fd:%d", fd);
 
+    /* Start from an empty terminal, scrollback included */
+    fputs("\033[H\033[2J\033[3J", stdout);
+    fflush(stdout);
+
     /* dtach takes over the terminal */
     pid_t pid = fork();
     if (pid == 0) {
-        execlp("dtach", "dtach", "-a", sock, (char*) NULL);
+        execlp(
+            "dtach",
+            "dtach",
+            "-a",
+            sock,
+            "-e",
+            "^C",
+            "-r",
+            "resize",
+            (char*) NULL
+        );
         fprintf(stderr, "Can't run dtach: %s\n", strerror(errno));
         exit(127);
     }
