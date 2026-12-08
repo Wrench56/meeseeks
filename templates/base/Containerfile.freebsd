@@ -12,7 +12,12 @@ RUN pkg install -y npm fd-find ripgrep \
  && npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
  && npm cache clean --force && pkg clean -ay
 
-RUN mkdir -p /var/run/meeseeks && mkdir -p -m 1777 /home/agent
+# meeseeksd passes the uid and gid its containers run as
+ARG AGENT_UID
+ARG AGENT_GID
+RUN mkdir -p /var/run/meeseeks \
+ && pw groupadd agent -o -g ${AGENT_GID} \
+ && pw useradd agent -o -u ${AGENT_UID} -g agent -m -d /home/agent -s /bin/sh
 ENV HOME=/home/agent
 ENV TERM=xterm-256color
 CMD ["dtach", "-N", "/var/run/meeseeks/agent.sock", "pi"]

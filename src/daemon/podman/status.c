@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,13 +9,29 @@
 #include <yyjson.h>
 
 #include "daemon/podman/api.h"
+#include "daemon/podman/run.h"
 #include "daemon/podman/status.h"
+
+uid_t podman_agent_uid;
+gid_t podman_agent_gid;
 
 void podman_init(void) {
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
         fprintf(stderr, "meeseeksd: Could not initialize curl!\n");
         exit(1);
     }
+
+    const struct passwd* pw = getpwnam(PODMAN_AGENT_USER);
+    if (pw == NULL) {
+        fprintf(
+            stderr,
+            "meeseeksd: User " PODMAN_AGENT_USER " doesn't exist!\n"
+        );
+        exit(1);
+    }
+
+    podman_agent_uid = pw->pw_uid;
+    podman_agent_gid = pw->pw_gid;
 }
 
 void podman_fini(void) {

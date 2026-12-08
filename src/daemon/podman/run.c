@@ -2,7 +2,6 @@
 
 #include <errno.h>
 #include <limits.h>
-#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,16 +22,6 @@ char* podman_run(const char* template, const char* name) {
         return NULL;
     }
 
-    const struct passwd* pw = getpwnam(PODMAN_AGENT_USER);
-    if (pw == NULL) {
-        fprintf(
-            stderr,
-            "meeseeksd: User %s doesn't exist\n",
-            PODMAN_AGENT_USER
-        );
-        return NULL;
-    }
-
     /*
      * Bind /var/run/meeseeks/ in the container to be at
      * /var/run/meeseeks/c/<containername>/
@@ -44,7 +33,7 @@ char* podman_run(const char* template, const char* name) {
     char dir[PATH_MAX];
     snprintf(dir, sizeof(dir), MEESEEKS_AGENT_DIR "/%s", name);
     if ((mkdir(dir, 0700) < 0 && errno != EEXIST) ||
-        chown(dir, pw->pw_uid, pw->pw_gid) < 0) {
+        chown(dir, podman_agent_uid, podman_agent_gid) < 0) {
         fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
         return NULL;
     }
@@ -53,7 +42,7 @@ char* podman_run(const char* template, const char* name) {
     char user[32];
     char bind[sizeof(dir) + sizeof(":/var/run/meeseeks")];
     snprintf(image, sizeof(image), "localhost/%s", template);
-    snprintf(user, sizeof(user), "%u:%u", pw->pw_uid, pw->pw_gid);
+    snprintf(user, sizeof(user), "%u:%u", podman_agent_uid, podman_agent_gid);
     snprintf(bind, sizeof(bind), "%s:/var/run/meeseeks", dir);
 
     yyjson_mut_doc* doc = yyjson_mut_doc_new(NULL);

@@ -17,6 +17,7 @@
 #include "daemon/deptree.h"
 #include "daemon/podman/api.h"
 #include "daemon/podman/build.h"
+#include "daemon/podman/run.h"
 
 static la_ssize_t tar_write_cb(
     struct archive* archive,
@@ -156,6 +157,16 @@ char* podman_build(const char* template) {
         return NULL;
     }
 
+    char buildargs[64];
+    snprintf(
+        buildargs,
+        sizeof(buildargs),
+        "{\"AGENT_UID\":\"%u\",\"AGENT_GID\":\"%u\"}",
+        podman_agent_uid,
+        podman_agent_gid
+    );
+    char* escaped = curl_easy_escape(conn.curl, buildargs, 0);
+
     /*
      * FIXME: Drop networkmode=host once Podman is patched!
      *
@@ -168,10 +179,12 @@ char* podman_build(const char* template) {
         endpoint,
         sizeof(endpoint),
         "build?t=localhost/%s&dockerfile=%s&forcerm=1&networkmode=host"
-        "&nohosts=1",
+        "&nohosts=1&buildargs=%s",
         template,
-        containerfile
+        containerfile,
+        escaped
     );
+    curl_free(escaped);
 
     struct curl_slist* headers = curl_slist_append(
         NULL,
