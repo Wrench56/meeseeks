@@ -4,7 +4,7 @@
 
 ### Prerequisites
 
-Make sure your SSH server is either OpenSSH or the connection goes through Tailscale. Only these two support native forwarding of Unix sockets which is necessary for meeseeks to function properly!
+Make sure your SSH server is either OpenSSH or the connection goes through Tailscale. Only these two support native forwarding of UNIX sockets which is necessary for meeseeks to function properly!
 
 Additionally, the following packages are required to build the project:
 
@@ -170,3 +170,15 @@ Finally, the client currently can't ask for a passphrase, so if your key has one
 ```sh
 eval "$(ssh-agent -s)" && ssh-add
 ```
+
+## Security
+
+- The client only talks to `meeseeksd` over SSH, by forwarding its UNIX socket, so the connection is as safe as your SSH setup. Since only [OpenSSH](https://man.openbsd.org/ssh#A) and [Tailscale](https://github.com/tailscale/tailscale/pull/19006) support UNIX socket forwarding (as such `meeseeks` is limited to these two servers), you are already forced to have an okay default setup (unless you deliberately made it weak...).
+- Consistent use of UNIX users and groups. Only `root` and the `meeseeks` group can open the daemon's socket, and containers run as the unprivileged `meeseeksagent` user.
+- On FreeBSD, Podman runs every container in its own jail through [ocijail](https://github.com/dfr/ocijail). On Linux, containers are isolated with [namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html), and [cgroups](https://man7.org/linux/man-pages/man7/cgroups.7.html) limit their resources.
+- On FreeBSD, once `meeseeksd` has started, it enters [Capsicum](https://man.freebsd.org/cgi/man.cgi?capsicum)'s capability mode, so even if it is taken over, it can only make directories for containers, accept clients and talk to Podman.
+
+### Gaps
+
+- Containers use host networking for now (due to a Podman bug on FreeBSD that is hopefully going to be fixed soon!), so agents can reach services listening on the host's `localhost`.
+- Templates are fully trusted, they can loosen their containers' jails with `org.freebsd.jail.*` labels. This is needed for e.g. [`freebsd-dev`](https://github.com/Wrench56/meeseeks/tree/main/templates/freebsd-dev), since only a root user may create a VM in [bhyve](https://bhyve.org/) (FreeBSD 16.0 adds a new option which allows a specific user to create VMs, I will mitigate this the moment that happens!).
