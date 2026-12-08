@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <fcntl.h>
 #include <grp.h>
 #include <signal.h>
 #include <stdio.h>
@@ -16,9 +17,12 @@
 #include "common/comm/protocol.h"
 #include "daemon/deptree.h"
 #include "daemon/podman/podman.h"
+#include "daemon/security.h"
 
 /* The templates from the last scan */
 static dep_level_t* levels = NULL;
+
+int agent_dirfd = -1;
 
 static int listen_socket(void) {
     struct group* group = getgrnam(MEESEEKS_GROUP);
@@ -72,6 +76,18 @@ static int listen_socket(void) {
 
 static void link_socket(void) {
     mkdir(MEESEEKS_AGENT_DIR, 0755);
+
+    /* Capsicum needs all the fd-s opened before the lock. */
+    agent_dirfd = open(MEESEEKS_AGENT_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (agent_dirfd < 0) {
+        fprintf(
+            stderr,
+            "meeseeksd: %s: %s\n",
+            MEESEEKS_AGENT_DIR,
+            strerror(errno)
+        );
+        exit(1);
+    }
 
     unlink(MEESEEKS_AGENT_LINK);
     unlink(MEESEEKS_SOCK_LINK);
@@ -186,6 +202,8 @@ int main(void) {
 
     link_socket();
     int lsock = listen_socket();
+
+    enter_sandbox();
     for (;;) {
         int client = accept(lsock, NULL, NULL);
         if (client < 0) {

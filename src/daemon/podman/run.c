@@ -82,8 +82,9 @@ char* podman_run(const char* template, const char* name) {
      */
     char dir[PATH_MAX];
     snprintf(dir, sizeof(dir), MEESEEKS_AGENT_DIR "/%s", name);
-    if ((mkdir(dir, 0700) < 0 && errno != EEXIST) ||
-        chown(dir, podman_agent_uid, podman_agent_gid) < 0) {
+    if ((mkdirat(agent_dirfd, name, 0700) < 0 && errno != EEXIST) ||
+        fchownat(agent_dirfd, name, podman_agent_uid, podman_agent_gid, 0) <
+            0) {
         fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
         return NULL;
     }

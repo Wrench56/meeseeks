@@ -1,13 +1,64 @@
+#if defined(__FreeBSD__)
+/* _POSIX_C_SOURCE would hide connectat() and SOCK_CLOEXEC */
+#elif defined(__linux__)
 #define _POSIX_C_SOURCE 200809L
+#endif
 
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 #include <curl/curl.h>
 #include <yyjson.h>
 
 #include "daemon/podman/api.h"
+
+#if defined(__FreeBSD__)
+static curl_socket_t open_podman_sock(
+    void* clientp,
+    curlsocktype purpose,
+    struct curl_sockaddr* address
+) {
+    (void) clientp;
+    (void) purpose;
+    (void) address;
+
+    struct sockaddr_un addr = {
+        .sun_family = AF_UNIX,
+        .sun_path = PODMAN_SOCK_NAME,
+    };
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        return CURL_SOCKET_BAD;
+    }
+
+    if (connectat(
+            podman_sock_dirfd,
+            fd,
+            (struct sockaddr*) &addr,
+            sizeof(addr)
+        ) < 0) {
+        close(fd);
+        return CURL_SOCKET_BAD;
+    }
+
+    return fd;
+}
+
+static int podman_sock_connected(
+    void* clientp,
+    curl_socket_t fd,
+    curlsocktype purpose
+) {
+    (void) clientp;
+    (void) fd;
+    (void) purpose;
+    return CURL_SOCKOPT_ALREADY_CONNECTED;
+}
+#endif // FreeBSD
 
 size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr) {
     const size_t realsize = size * nmemb;
@@ -48,6 +99,14 @@ bool conn_open(podman_conn_t* conn) {
     }
 
     curl_easy_setopt(conn->curl, CURLOPT_UNIX_SOCKET_PATH, PODMAN_SOCK);
+#if defined(__FreeBSD__)
+    curl_easy_setopt(conn->curl, CURLOPT_OPENSOCKETFUNCTION, open_podman_sock);
+    curl_easy_setopt(
+        conn->curl,
+        CURLOPT_SOCKOPTFUNCTION,
+        podman_sock_connected
+    );
+#endif // FreeBSD
     curl_easy_setopt(conn->curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(conn->curl, CURLOPT_WRITEFUNCTION, mem_cb);
     curl_easy_setopt(conn->curl, CURLOPT_WRITEDATA, (void*) &conn->resp);

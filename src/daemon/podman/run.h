@@ -10,6 +10,7 @@
 
 extern uid_t podman_agent_uid;
 extern gid_t podman_agent_gid;
+extern int agent_dirfd;
 
 char* podman_run(const char* template, const char* name);
 bool podman_start_all(void);

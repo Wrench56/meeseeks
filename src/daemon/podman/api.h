@@ -6,7 +6,9 @@
 
 #include <curl/curl.h>
 
-#define PODMAN_SOCK "/var/run/podman/podman.sock"
+#define PODMAN_SOCK_DIR "/var/run/podman"
+#define PODMAN_SOCK_NAME "podman.sock"
+#define PODMAN_SOCK PODMAN_SOCK_DIR "/" PODMAN_SOCK_NAME
 #define PODMAN_BASEURL "http://localhost/"
 
 typedef struct {
@@ -19,6 +21,8 @@ typedef struct {
     CURLU* url;
     response_t resp;
 } podman_conn_t;
+
+extern int podman_sock_dirfd;
 
 size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr);
 

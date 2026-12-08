@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <errno.h>
+#include <fcntl.h>
 #include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +16,7 @@
 
 uid_t podman_agent_uid;
 gid_t podman_agent_gid;
+int podman_sock_dirfd = -1;
 
 void podman_init(void) {
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
@@ -32,6 +35,20 @@ void podman_init(void) {
 
     podman_agent_uid = pw->pw_uid;
     podman_agent_gid = pw->pw_gid;
+
+    podman_sock_dirfd = open(
+        PODMAN_SOCK_DIR,
+        O_RDONLY | O_DIRECTORY | O_CLOEXEC
+    );
+    if (podman_sock_dirfd < 0) {
+        fprintf(
+            stderr,
+            "meeseeksd: %s: %s\n",
+            PODMAN_SOCK_DIR,
+            strerror(errno)
+        );
+        exit(1);
+    }
 }
 
 void podman_fini(void) {
