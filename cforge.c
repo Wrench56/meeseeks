@@ -114,6 +114,10 @@ CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
     );
 }
 
+CF_TARGET(install, CF_DEPENDS(cli), CF_HELP_STRING("Install the CLI")) {
+    CF_RUN("install -m 755 %s /usr/local/bin/me6", BUILD_DIR "/meeseeks");
+}
+
 CF_TARGET(
     build,
     CF_DEPENDS(cli),
