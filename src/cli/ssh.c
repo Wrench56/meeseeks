@@ -124,6 +124,17 @@ ssh_session ssh_connect_daemon(const char* host, const char* user) {
         goto fail;
     }
 
+    /* libssh leaves checking the host key to us */
+    if (ssh_session_is_known_server(session) != SSH_KNOWN_HOSTS_OK) {
+        fprintf(
+            stderr,
+            "meeseeks: The host key of %s is unknown or has changed! Connect "
+            "once with ssh to check it!\n",
+            host
+        );
+        goto fail;
+    }
+
     int rc = SSH_AUTH_ERROR;
     auth_method_t method = AUTH_NONE;
     for (;;) {

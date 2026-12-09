@@ -199,6 +199,7 @@ To build the client without locking, add `-DMEESEEKS_DISABLE_LOCK_MEMORY` to `CF
 ## Security
 
 - The client only talks to `meeseeksd` over SSH, by forwarding its UNIX socket, so the connection is as safe as your SSH setup. Since only [OpenSSH](https://man.openbsd.org/ssh#A) and [Tailscale](https://github.com/tailscale/tailscale/pull/19006) support UNIX socket forwarding (as such `meeseeks` is limited to these two servers), you are already forced to have an okay default setup (unless you deliberately made it weak...).
+- The client only connects to a daemon host whose key is already in your `known_hosts`, and refuses one whose key is unknown or has changed. To accept a new host, connect to it once with `ssh` and check its fingerprint.
 - Consistent use of UNIX users and groups. Only `root` and the `meeseeks` group can open the daemon's socket, and containers run as the unprivileged `meeseeksagent` user.
 - On FreeBSD, Podman runs every container in its own jail through [ocijail](https://github.com/dfr/ocijail). On Linux, containers are isolated with [namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html), and [cgroups](https://man7.org/linux/man-pages/man7/cgroups.7.html) limit their resources.
 - On FreeBSD, once `meeseeksd` has started, it enters [Capsicum](https://man.freebsd.org/cgi/man.cgi?capsicum)'s capability mode, so even if it is taken over, it can only make directories for containers, accept clients and talk to Podman.
