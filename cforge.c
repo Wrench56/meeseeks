@@ -1,6 +1,8 @@
 #include "cforge.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 #define BUILD_DIR "build"
 #define CFLAGS "-std=c11 -Wall -Wextra -O2 -g -pthread -Iincludes -Isrc"
@@ -65,6 +67,21 @@ static void build_bin(
     );
 }
 
+static const char* as_root(void) {
+    const char* sudo = getenv("SUDO");
+    if (getuid() == 0) {
+        return "";
+    } else if (sudo != NULL && sudo[0] != '\0') {
+        return sudo;
+    } else if (system("command -v sudo > /dev/null") == 0) {
+        return "sudo";
+    } else if (system("command -v doas > /dev/null") == 0) {
+        return "doas";
+    }
+
+    return NULL;
+}
+
 CF_TARGET(common, CF_HIDDEN) {
     cf_glob_t files = glob_srcs("common", "src/common/*/*.c");
     char** objs = CF_MAPA(
@@ -115,7 +132,14 @@ CF_TARGET(daemon, CF_HELP_STRING("Build the daemon")) {
 }
 
 CF_TARGET(install, CF_DEPENDS(cli), CF_HELP_STRING("Install the CLI")) {
-    CF_RUN("install -m 755 %s /usr/local/bin/me6", BUILD_DIR "/meeseeks");
+    const char* cmd = "install -m 755 " BUILD_DIR
+                      "/meeseeks /usr/local/bin/me6";
+    const char* sudo = as_root();
+    if (sudo != NULL) {
+        CF_RUN("%s %s", sudo, cmd);
+    } else {
+        CF_RUN("su root -c '%s'", cmd);
+    }
 }
 
 CF_TARGET(
