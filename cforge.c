@@ -5,7 +5,9 @@
 #include <unistd.h>
 
 #define BUILD_DIR "build"
-#define CFLAGS "-std=c11 -Wall -Wextra -O2 -g -pthread -Iincludes -Isrc"
+
+#define CFLAGS                                                                 \
+    "-std=c11 -Wall -Wextra -O2 -g -pthread -DNDEBUG -Iincludes -Isrc"
 
 #define PKG_CONFIG                                                             \
     "PKG_CONFIG_PATH=\"/usr/local/lib/pkgconfig"                               \

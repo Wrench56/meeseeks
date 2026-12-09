@@ -165,11 +165,26 @@ Host daemon-host
 
 Alternatively, `export MEESEEKS_USER=meeseeksagent` does the same.
 
-The client can ask for a passphrase, however, it will do so on each run. If your key has a passphrase, it is advised to load it into an agent first:
+The client can ask for a passphrase, however, it will do so on each run. If your key has a passphrase, it is advised to load it into an agent first to type it only once:
 
 ```sh
 eval "$(ssh-agent -s)" && ssh-add
 ```
+
+On FreeBSD, if you are using meeseeks without the flag `MEESEEKS_DISABLE_LOCK_MEMORY`, make sure you set the `memorylocked` limit to around 32MiB. You can do this by:
+
+
+```sh
+cat >> /etc/login.conf <<'EOF'
+meeseeks:\
+    :memorylocked=32M:\
+    :tc=default:
+EOF
+cap_mkdb /etc/login.conf
+pw usermod <your user that uses the CLI> -L meeseeks
+```
+
+To build the client without locking, add `-DMEESEEKS_DISABLE_LOCK_MEMORY` to `CFLAGS` in `cforge.c`.
 
 ## Security
 
@@ -177,6 +192,7 @@ eval "$(ssh-agent -s)" && ssh-add
 - Consistent use of UNIX users and groups. Only `root` and the `meeseeks` group can open the daemon's socket, and containers run as the unprivileged `meeseeksagent` user.
 - On FreeBSD, Podman runs every container in its own jail through [ocijail](https://github.com/dfr/ocijail). On Linux, containers are isolated with [namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html), and [cgroups](https://man7.org/linux/man-pages/man7/cgroups.7.html) limit their resources.
 - On FreeBSD, once `meeseeksd` has started, it enters [Capsicum](https://man.freebsd.org/cgi/man.cgi?capsicum)'s capability mode, so even if it is taken over, it can only make directories for containers, accept clients and talk to Podman.
+- On FreeBSD, while the client logs in, the passphrase of your SSH key and the decrypted key are handled carefully: with the `memorylocked` limit [above](#client), neither can be swapped out (which would be an issue if you do not encrypt your swap. [Seriously, please encrypt your swap...](https://news.ycombinator.com/item?id=16009177)), and in release builds, no debugger can attach. Additionally, a crash dumps no core. The registers that could hold the passphrase are cleared by the compiler once the authentication has been done.
 
 ### Gaps
 

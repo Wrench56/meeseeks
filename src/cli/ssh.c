@@ -14,6 +14,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "cli/security.h"
+
 #define TAILSCALE_BANNER "SSH-2.0-Tailscale"
 
 typedef int (*version_fn)(ssh_session session);
@@ -26,7 +28,8 @@ typedef enum {
     AUTH_INVALID = 2,
 } auth_method_t;
 
-static int ask_passphrase(
+static __attribute__((zero_call_used_regs("all"))) __attribute__((noinline)) int
+ask_passphrase(
     const char* prompt,
     char* buf,
     size_t len,
@@ -129,7 +132,9 @@ ssh_session ssh_connect_daemon(const char* host, const char* user) {
                 rc = ssh_userauth_none(session, NULL);
                 break;
             case AUTH_PUBKEY:
+                enter_critical_section();
                 rc = ssh_userauth_publickey_auto(session, NULL, NULL);
+                exit_critical_section();
                 break;
             case AUTH_INVALID:
                 fprintf(
