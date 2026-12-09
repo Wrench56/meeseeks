@@ -5,7 +5,7 @@
 #include <sys/capsicum.h>
 #endif
 
-#include "common/comm/protocol.h"
+#include "common/protocol.h"
 #include "daemon/podman/api.h"
 #include "daemon/podman/run.h"
 #include "daemon/security.h"

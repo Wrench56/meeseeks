@@ -7,7 +7,7 @@
 #include "cli/bridge.h"
 #include "cli/cli.h"
 #include "cli/ssh.h"
-#include "common/comm/protocol.h"
+#include "common/protocol.h"
 
 int main(int argc, char** argv) {
     bool ls = argc == 2 && strcmp(argv[1], "ls") == 0;

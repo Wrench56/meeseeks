@@ -14,7 +14,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#include "common/comm/protocol.h"
+#include "common/protocol.h"
 #include "daemon/deptree.h"
 #include "daemon/podman/podman.h"
 #include "daemon/security.h"

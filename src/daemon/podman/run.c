@@ -12,7 +12,7 @@
 #include <curl/curl.h>
 #include <yyjson.h>
 
-#include "common/comm/protocol.h"
+#include "common/protocol.h"
 #include "daemon/podman/api.h"
 #include "daemon/podman/ls.h"
 #include "daemon/podman/run.h"

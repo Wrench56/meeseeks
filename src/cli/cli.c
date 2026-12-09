@@ -3,7 +3,7 @@
 #include <sys/nv.h>
 
 #include "cli/cli.h"
-#include "common/comm/protocol.h"
+#include "common/protocol.h"
 
 int cli_ls(int fd) {
     nvlist_t* req = nvlist_create(0);

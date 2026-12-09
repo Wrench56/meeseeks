@@ -1,5 +1,5 @@
-#ifndef COMMON_COMM_PROTOCOL
-#define COMMON_COMM_PROTOCOL
+#ifndef COMMON_PROTOCOL_H
+#define COMMON_PROTOCOL_H
 
 #define MEESEEKS_SOCK_PATH "/var/run/meeseeks/me6.sock"
 
@@ -36,4 +36,4 @@ typedef enum {
     MSG_RM = 7,
 } msg_type_t;
 
-#endif // COMMON_COMM_PROTOCOL
+#endif // COMMON_PROTOCOL_H
