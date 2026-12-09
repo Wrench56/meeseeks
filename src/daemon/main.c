@@ -98,6 +98,19 @@ static void link_socket(void) {
     }
 }
 
+/* Only meeseeksd templates */
+static bool is_template(const char* name) {
+    for (size_t lvl = 0; levels[lvl].count != 0; lvl++) {
+        for (size_t i = 0; i < levels[lvl].count; i++) {
+            if (strcmp(levels[lvl].nodes[i]->name, name) == 0) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 static nvlist_t* handle(const nvlist_t* req) {
     nvlist_t* res = nvlist_create(0);
 
@@ -146,7 +159,7 @@ static nvlist_t* handle(const nvlist_t* req) {
                 );
                 const char* name = dnvlist_get_string(req, "name", NULL);
                 char* id = NULL;
-                if (template != NULL && name != NULL) {
+                if (template != NULL && name != NULL && is_template(template)) {
                     id = podman_run(template, name);
                 }
 
