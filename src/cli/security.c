@@ -1,3 +1,8 @@
+/* glibc and musl hide mlockall() in strict C mode */
+#if defined(__linux__)
+#define _DEFAULT_SOURCE
+#endif
+
 #include "cli/security.h"
 
 #if !defined(NDEBUG)
@@ -10,12 +15,15 @@ void enter_critical_section(void) {
 void exit_critical_section(void) {
 }
 
-#elif defined(__FreeBSD__)
+#else
+
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+
+#if defined(__FreeBSD__)
 #include <sys/procctl.h>
 
 /* While set to 0, no debugger can attach and a crash dumps no core */
@@ -23,6 +31,56 @@ static int set_traceable(int traceable) {
     int mode = traceable ? PROC_TRACE_CTL_ENABLE : PROC_TRACE_CTL_DISABLE;
     return procctl(P_PID, 0, PROC_TRACE_CTL, &mode);
 }
+
+#elif defined(__linux__)
+#include <sys/prctl.h>
+
+/* Fuck Linux and its procfs */
+static int is_traced(void) {
+    FILE* status = fopen("/proc/self/status", "r");
+    if (status == NULL) {
+        return -1;
+    }
+
+    int traced = 0;
+    char line[256];
+    while (fgets(line, sizeof(line), status) != NULL) {
+        if (strncmp(line, "TracerPid:", 10) == 0) {
+            traced = atoi(line + 10) != 0;
+            break;
+        }
+    }
+
+    fclose(status);
+    return traced;
+}
+
+/*
+ * While set to 0, no debugger can attach and a crash dumps no core.
+ *
+ * Unlike FreeBSD, Linux is stupid and it does not refuse if one is attached
+ * already, so we need to play procfs string parsing in C to ensure no one is
+ * attached... Why?!
+ */
+static int set_traceable(int traceable) {
+    if (prctl(PR_SET_DUMPABLE, traceable ? 1 : 0, 0, 0, 0) < 0) {
+        return -1;
+    }
+
+    if (!traceable) {
+        int traced = is_traced();
+        if (traced != 0) {
+            errno = traced < 0 ? errno : EBUSY;
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+#else
+#error "Your platform is unsupported!"
+#endif
 
 void enter_critical_section(void) {
 #if !defined(MEESEEKS_DISABLE_LOCK_MEMORY)
@@ -62,14 +120,4 @@ void exit_critical_section(void) {
     set_traceable(1);
 }
 
-#elif defined(__linux__)
-
-void enter_critical_section(void) {
-}
-
-void exit_critical_section(void) {
-}
-
-#else
-#error "Your platform is unsupported!"
-#endif
+#endif // NDEBUG
