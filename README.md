@@ -165,7 +165,7 @@ Host daemon-host
 
 Alternatively, `export MEESEEKS_USER=meeseeksagent` does the same.
 
-Finally, the client currently can't ask for a passphrase, so if your key has one, load it into an agent first:
+The client can ask for a passphrase, however, it will do so on each run. If your key has a passphrase, it is advised to load it into an agent first:
 
 ```sh
 eval "$(ssh-agent -s)" && ssh-add

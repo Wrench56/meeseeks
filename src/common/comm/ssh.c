@@ -1,12 +1,18 @@
-/* glibc before 2.36 hides RTLD_NEXT behind _GNU_SOURCE */
-#ifdef __gnu_linux__
+/*
+ * glibc and musl hide getpass(), explicit_bzero(), 
+ * and RTLD_NEXT (before glibc 2.36).
+ */
+#if defined(__linux__)
 #define _GNU_SOURCE
 #endif
 
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <libssh/callbacks.h>
 #include <libssh/libssh.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #define TAILSCALE_BANNER "SSH-2.0-Tailscale"
 
@@ -19,6 +25,44 @@ typedef enum {
     /* Keep this the last element! */
     AUTH_INVALID = 2,
 } auth_method_t;
+
+static int ask_passphrase(
+    const char* prompt,
+    char* buf,
+    size_t len,
+    int echo,
+    int verify,
+    void* userdata
+) {
+    (void) echo;
+    (void) verify;
+    (void) userdata;
+
+    /* getpass() would read stdin by default */
+    int tty = open("/dev/tty", O_RDWR | O_CLOEXEC);
+    if (tty < 0) {
+        return -1;
+    }
+    close(tty);
+
+    char* pass = getpass(prompt);
+    if (pass == NULL || pass[0] == '\0') {
+        return -1;
+    }
+
+    size_t pass_len = strlen(pass);
+    int rc = pass_len < len ? 0 : -1;
+    if (rc == 0) {
+        memcpy(buf, pass, pass_len + 1);
+    }
+
+    explicit_bzero(pass, pass_len);
+    return rc;
+}
+
+static struct ssh_callbacks_struct callbacks = {
+    .auth_function = ask_passphrase,
+};
 
 /*
  * This is a hack!
@@ -58,6 +102,9 @@ ssh_session ssh_connect_daemon(const char* host, const char* user) {
     if (session == NULL) {
         return NULL;
     }
+
+    ssh_callbacks_init(&callbacks);
+    ssh_set_callbacks(session, &callbacks);
 
     int err = ssh_options_set(session, SSH_OPTIONS_HOST, host);
 
