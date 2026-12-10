@@ -13,7 +13,7 @@ output_log="/var/log/meeseeks.log"
 error_log="/var/log/meeseeks.err"
 
 depend() {
-    need net
+    need net podman
 }
 
 start_pre() {
