@@ -1,13 +1,20 @@
 #include "cforge.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #define BUILD_DIR "build"
 
-#define CFLAGS                                                                 \
-    "-std=c11 -Wall -Wextra -O2 -g -pthread -DNDEBUG -Iincludes -Isrc"
+#define CFLAGS "-std=c11 -Wall -Wextra -pthread -Iincludes -Isrc"
+
+#define RELEASE_FLAGS                                                          \
+    "-O2 -DNDEBUG -flto -ffunction-sections -fdata-sections "                  \
+    "-Wl,--gc-sections -s"
+
+#define DEBUG_FLAGS "-O0 -g"
 
 #define PKG_CONFIG                                                             \
     "PKG_CONFIG_PATH=\"/usr/local/lib/pkgconfig"                               \
@@ -30,6 +37,11 @@
 
 #define CC_TAG "[  " CF_YELLOW "CC" CF_RESET "  ] "
 
+static bool is_debug(void) {
+    const char* debug = getenv("DEBUG");
+    return debug != NULL && strcmp(debug, "1") == 0;
+}
+
 static void build_bin(
     const char* name,
     const char* const* srcs,
@@ -38,7 +50,8 @@ static void build_bin(
 ) {
     char* files[256];
     size_t count = 0;
-    printf(CC_TAG "Building %s...\n", name);
+    bool debug = is_debug();
+    printf(CC_TAG "Building %s (%s)...\n", name, debug ? "debug" : "release");
     for (const char* const* src = srcs; *src != NULL; src++) {
         cf_glob_t glob = CF_GLOB(*src);
         for (size_t i = 0; i < glob.c && count < 256; i++) {
@@ -49,7 +62,8 @@ static void build_bin(
 
     CF_MKDIR(BUILD_DIR);
     CF_RUN(
-        "cc " CFLAGS " -o %s %s " LIBNV " %s",
+        "cc " CFLAGS " %s -o %s %s " LIBNV " %s",
+        debug ? DEBUG_FLAGS : RELEASE_FLAGS,
         out,
         CF_JOIN(files, " ", count),
         libs
