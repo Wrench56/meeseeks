@@ -204,6 +204,7 @@ To build the client without locking, add `-DMEESEEKS_DISABLE_LOCK_MEMORY` to `CF
 - On FreeBSD, Podman runs every container in its own jail through [ocijail](https://github.com/dfr/ocijail). On Linux, containers are isolated with [namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html), and [cgroups](https://man7.org/linux/man-pages/man7/cgroups.7.html) limit their resources.
 - On FreeBSD, once `meeseeksd` has started, it enters [Capsicum](https://man.freebsd.org/cgi/man.cgi?capsicum)'s capability mode, so even if it is taken over, it can only make directories for containers, accept clients and talk to Podman.
 - While the client logs in, the passphrase of your SSH key and the decrypted key are handled carefully: with the locked memory limit [above](#client), neither can be swapped out (which would be an issue if you do not encrypt your swap. [Seriously, please encrypt your swap...](https://news.ycombinator.com/item?id=16009177)), and in release builds, no debugger can attach. Additionally, a crash dumps no core. The registers that could hold the passphrase are cleared by the compiler once the authentication has been done.
+- Both `meeseeks` and `meeseeksd` are compiled with the usual security flags: source fortified, RPATH-less, PIE, hardware control-flow protection, RELRO, W^X, stack canaries & stack clash probes included.
 
 ### Gaps
 

@@ -8,11 +8,24 @@
 
 #define BUILD_DIR "build"
 
-#define CFLAGS "-std=c11 -Wall -Wextra -pthread -Iincludes -Isrc"
+#if defined(__x86_64__)
+#define CFI_FLAGS " -fcf-protection=full"
+#elif defined(__aarch64__)
+#define CFI_FLAGS " -mbranch-protection=standard"
+#else
+#define CFI_FLAGS ""
+#endif
 
+#define HARDEN_FLAGS                                                           \
+    "-fstack-protector-strong -fstack-clash-protection -fPIE -pie "            \
+    "-Wl,-z,relro,-z,now -Wl,-z,noexecstack" CFI_FLAGS
+
+#define CFLAGS "-std=c11 -Wall -Wextra -pthread -Iincludes -Isrc " HARDEN_FLAGS
+
+/* FORTIFY_SOURCE needs optimization */
 #define RELEASE_FLAGS                                                          \
-    "-O2 -DNDEBUG -flto -ffunction-sections -fdata-sections "                  \
-    "-Wl,--gc-sections -s"
+    "-O2 -DNDEBUG -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -flto "                \
+    "-ffunction-sections -fdata-sections -Wl,--gc-sections -s"
 
 #define DEBUG_FLAGS "-O0 -g"
 
