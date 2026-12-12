@@ -1,13 +1,11 @@
 #define _POSIX_C_SOURCE 200809L
 
-#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -62,13 +60,9 @@ static bool tar_dir(const char* dir, response_t* tar) {
         archive_entry_set_pathname(entry, rel_path);
         archive_write_header(out, entry);
 
-        int fd = open(archive_entry_sourcepath(entry), O_RDONLY);
-        if (fd >= 0) {
-            ssize_t len;
-            while ((len = read(fd, buf, sizeof(buf))) > 0) {
-                archive_write_data(out, buf, len);
-            }
-            close(fd);
+        la_ssize_t len;
+        while ((len = archive_read_data(disk, buf, sizeof(buf))) > 0) {
+            archive_write_data(out, buf, len);
         }
     }
 
