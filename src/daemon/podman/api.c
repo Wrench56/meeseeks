@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -75,9 +76,9 @@ size_t mem_cb(void* contents, size_t size, size_t nmemb, void* userptr) {
     }
 
     mem->memory = ptr;
-    __builtin_memcpy(&(mem->memory[mem->size]), contents, realsize);
+    memcpy(&(mem->memory[mem->size]), contents, realsize);
     mem->size += realsize;
-    __builtin_memset(&(mem->memory[mem->size]), 0, YYJSON_PADDING_SIZE + 1);
+    memset(&(mem->memory[mem->size]), 0, YYJSON_PADDING_SIZE + 1);
 
     return realsize;
 }
