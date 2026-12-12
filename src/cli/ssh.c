@@ -56,7 +56,15 @@ ask_passphrase(
     size_t pass_len = strlen(pass);
     int rc = pass_len < len ? 0 : -1;
     if (rc == 0) {
+#if __has_builtin(__builtin___memcpy_chk)
+        /*
+         * This particular case, FORTIFY_SOURCE can't check
+         * the length as it does not see the size of libssh's buffer.
+         */
+        __builtin___memcpy_chk(buf, pass, pass_len + 1, len);
+#else
         memcpy(buf, pass, pass_len + 1);
+#endif
     }
 
     explicit_bzero(pass, pass_len);
