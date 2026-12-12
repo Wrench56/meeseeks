@@ -40,14 +40,16 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    char target[PATH_MAX] = MEESEEKS_SOCK_LINK;
+    const char* target = MEESEEKS_SOCK_LINK;
+    char agent[PATH_MAX];
     if (attach) {
         snprintf(
-            target,
-            sizeof(target),
+            agent,
+            sizeof(agent),
             MEESEEKS_AGENT_LINK "/%s/agent.sock",
             argv[2]
         );
+        target = agent;
     }
 
     int rc = 1;
