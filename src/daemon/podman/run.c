@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -82,12 +83,50 @@ char* podman_run(const char* template, const char* name) {
      */
     char dir[PATH_MAX];
     snprintf(dir, sizeof(dir), MEESEEKS_AGENT_DIR "/%s", name);
-    if ((mkdirat(agent_dirfd, name, 0700) < 0 && errno != EEXIST) ||
-        fchownat(agent_dirfd, name, podman_agent_uid, podman_agent_gid, 0) <
-            0) {
+    if (mkdirat(agent_dirfd, name, 0700) < 0 && errno != EEXIST) {
         fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
         return NULL;
     }
+
+#if defined(__FreeBSD__)
+    if (fchownat(agent_dirfd, name, podman_agent_uid, podman_agent_gid, 0) <
+        0) {
+        fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
+        return NULL;
+    }
+#elif defined(__linux__)
+    /* 
+     * Landlock does not have any chown capabilities...
+     * seccomp does not check fchownat() path so it only allows fchown()...
+     *
+     * Typical shitty and incohesive ad-hoc Linux security
+     */
+    struct stat st;
+    if (fstatat(agent_dirfd, name, &st, AT_SYMLINK_NOFOLLOW) < 0) {
+        fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
+        return NULL;
+    }
+
+    /* Without CAP_DAC_OVERRIDE, the agent's own can't be opened anymore */
+    if (st.st_uid != podman_agent_uid || st.st_gid != podman_agent_gid) {
+        int dir_fd = openat(
+            agent_dirfd,
+            name,
+            O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        );
+        if (dir_fd < 0 ||
+            fchown(dir_fd, podman_agent_uid, podman_agent_gid) < 0) {
+            fprintf(stderr, "meeseeksd: %s: %s\n", dir, strerror(errno));
+            if (dir_fd >= 0) {
+                close(dir_fd);
+            }
+            return NULL;
+        }
+        close(dir_fd);
+    }
+#else
+#error "Your platform is unsupported!"
+#endif
 
     podman_conn_t conn;
     if (!conn_open(&conn)) {
