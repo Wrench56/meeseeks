@@ -17,3 +17,7 @@ build/
 
 # Ignore commitlint executable
 tools/commitlint*
+
+# Pi configurations
+templates/*/pi/*
+!templates/*/pi/.gitkeep

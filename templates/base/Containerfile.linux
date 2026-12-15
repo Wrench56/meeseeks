@@ -17,6 +17,8 @@ ARG AGENT_GID
 RUN mkdir -p /var/run/meeseeks \
  && groupadd -o -g ${AGENT_GID} agent \
  && useradd -o -u ${AGENT_UID} -g agent -m -d /home/agent agent
+
+COPY --chown=agent:agent pi/ /home/agent/.pi/agent/
 ENV HOME=/home/agent
 ENV TERM=xterm-256color
 CMD ["dtach", "-N", "/var/run/meeseeks/agent.sock", "pi"]
