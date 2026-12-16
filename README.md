@@ -1,5 +1,45 @@
 # Meeseeks
 
+## Usage
+
+First, you need to create a container from the available templates. List all templates with:
+
+```sh
+$ me6 templates
+base []
+```
+
+As you can see, we have a single template called `base` that depends on no other templates (marked by the empty list `[]`).
+
+Let's create a new named container:
+
+```sh
+$ me6 create base <name>
+```
+
+In my case, I used `test` as a name:
+
+```sh
+$ me6 ls
+test [base]
+```
+
+Meeseeks lists the newly created container `test` along with its underlying template (`[base]`).
+
+Next, attach to it using:
+
+```sh
+$ me6 attach <name>
+```
+
+Once you've run this, you should see your Pi agent! Press `Ctrl+C` to detach. The agent keeps running in the background under [dtach](https://github.com/Wrench56/dtach) on the remote machine.
+
+Finally, to delete the container, run:
+
+```sh
+$ me6 rm <name>
+```
+
 ## Installation
 
 ### Prerequisites
