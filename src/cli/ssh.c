@@ -129,6 +129,7 @@ ssh_session ssh_connect_daemon(const char* host, const char* user) {
     }
 
     if (ssh_connect(session) != SSH_OK) {
+        fprintf(stderr, "meeseeks: %s\n", ssh_get_error(session));
         goto fail;
     }
 
