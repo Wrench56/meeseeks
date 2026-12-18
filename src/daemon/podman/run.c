@@ -275,5 +275,28 @@ bool podman_rm(const char* name) {
     bool removed = podman_request(&conn, path);
 
     conn_close(&conn);
+
+#if defined(__FreeBSD__)
+    /*
+     * FIXME: Drop once FreeBSD and ocijail patches land!
+     *
+     * ocijail (in a jail) can't unmount the files Podman mounts
+     * into the container (https://reviews.freebsd.org/D59464),
+     * thus deleting them fails with "Device busy" (only the
+     * host can remove the leaked mounts).
+     *
+     * Podman forgets the container anyway.
+     */
+
+    if (!removed) {
+        list = podman_ls();
+        if (list != NULL) {
+            removed = !nvlist_exists_string(list, name);
+            nvlist_destroy(list);
+        }
+    }
+
+#endif
+
     return removed;
 }
